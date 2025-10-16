@@ -51,7 +51,116 @@ function App() {
     setCurrentUser(null);
   };
 
-  // Function to fetch GIFs from Giphy API
+  // Sample data for API-less operation
+  const sampleGifData = [
+    {
+      id: 'sample1',
+      url: 'https://giphy.com/gifs/sample-animation-1',
+      images: {
+        fixed_height_small: {
+          url: 'https://media.giphy.com/media/3o7TKSjRrfIPjeiVyM/giphy.gif'
+        },
+        fixed_height: {
+          url: 'https://media.giphy.com/media/3o7TKSjRrfIPjeiVyM/giphy.gif',
+          width: '480',
+          height: '270'
+        },
+        original: {
+          url: 'https://media.giphy.com/media/3o7TKSjRrfIPjeiVyM/giphy.gif',
+          width: '480',
+          height: '270'
+        }
+      },
+      title: 'Sample Animation 1',
+      username: 'sample_user'
+    },
+    {
+      id: 'sample2',
+      url: 'https://giphy.com/gifs/sample-animation-2',
+      images: {
+        fixed_height_small: {
+          url: 'https://media.giphy.com/media/3o7TKsQ8UQX6jN9r6M/giphy.gif'
+        },
+        fixed_height: {
+          url: 'https://media.giphy.com/media/3o7TKsQ8UQX6jN9r6M/giphy.gif',
+          width: '480',
+          height: '270'
+        },
+        original: {
+          url: 'https://media.giphy.com/media/3o7TKsQ8UQX6jN9r6M/giphy.gif',
+          width: '480',
+          height: '270'
+        }
+      },
+      title: 'Sample Animation 2',
+      username: 'sample_user'
+    },
+    {
+      id: 'sample3',
+      url: 'https://giphy.com/gifs/sample-animation-3',
+      images: {
+        fixed_height_small: {
+          url: 'https://media.giphy.com/media/l0HlG8vJXW0X5J1vW/giphy.gif'
+        },
+        fixed_height: {
+          url: 'https://media.giphy.com/media/l0HlG8vJXW0X5J1vW/giphy.gif',
+          width: '480',
+          height: '270'
+        },
+        original: {
+          url: 'https://media.giphy.com/media/l0HlG8vJXW0X5J1vW/giphy.gif',
+          width: '480',
+          height: '270'
+        }
+      },
+      title: 'Sample Animation 3',
+      username: 'sample_user'
+    },
+    {
+      id: 'sample4',
+      url: 'https://giphy.com/gifs/sample-animation-4',
+      images: {
+        fixed_height_small: {
+          url: 'https://media.giphy.com/media/ASd0Ukj0y3qMM/giphy.gif'
+        },
+        fixed_height: {
+          url: 'https://media.giphy.com/media/ASd0Ukj0y3qMM/giphy.gif',
+          width: '480',
+          height: '270'
+        },
+        original: {
+          url: 'https://media.giphy.com/media/ASd0Ukj0y3qMM/giphy.gif',
+          width: '480',
+          height: '270'
+        }
+      },
+      title: 'Sample Animation 4',
+      username: 'sample_user'
+    }
+  ];
+
+  // Function to get sample trending GIFs
+  const getSampleTrendingGifs = () => {
+    return [...sampleGifData];
+  };
+
+  // Function to get sample search results
+  const getSampleSearchResults = (query) => {
+    // Return sample data with some variation based on query
+    return sampleGifData.map((gif, index) => ({
+      ...gif,
+      title: `${gif.title} - ${query}`,
+      id: `sample-${query}-${index}`
+    }));
+  };
+
+  // Function to get sample random GIF
+  const getSampleRandomGif = () => {
+    const randomIndex = Math.floor(Math.random() * sampleGifData.length);
+    return sampleGifData[randomIndex];
+  };
+
+  // Modified fetchGifs function with sample data fallback
   const fetchGifs = async (query, currentOffset = 0, append = false) => {
     if (!query.trim()) {
       setError('Please enter a search term');
@@ -68,8 +177,22 @@ function App() {
     try {
       const apiKey = process.env.REACT_APP_GIPHY_API_KEY;
       
+      // Check if API key is missing or placeholder
       if (!apiKey || apiKey === 'your_api_key_here') {
-        throw new Error('Please set your Giphy API key in the .env file');
+        // Use sample data when API key is not set
+        console.log('Using sample data for search results (API key not set)');
+        setTimeout(() => {
+          const sampleResults = getSampleSearchResults(query);
+          if (append) {
+            setGifs(prevGifs => [...prevGifs, ...sampleResults]);
+          } else {
+            setGifs(sampleResults);
+          }
+          setHasMore(false); // No pagination for sample data
+          setOffset(currentOffset + 12);
+          setLoading(false);
+        }, 500); // Simulate network delay
+        return;
       }
 
       const response = await axios.get('https://api.giphy.com/v1/gifs/search', {
@@ -99,27 +222,26 @@ function App() {
     } catch (error) {
       console.error('Error fetching data: ', error);
       
-      let errorMessage = 'Failed to fetch GIFs. Please try again.';
-      
-      if (error.response?.status === 401) {
-        errorMessage = '❌ API Key Error: Invalid or missing Giphy API key. Please check your .env file and restart the server.';
-      } else if (error.response?.status === 403) {
-        errorMessage = '🚫 Access Forbidden: Your API key may have exceeded rate limits or lacks permissions.';
-      } else if (error.response?.status === 429) {
-        errorMessage = '⏱️ Rate Limited: Too many requests. Please wait a moment and try again.';
-      } else if (error.code === 'ERR_NETWORK') {
-        errorMessage = '🌐 Network Error: Please check your internet connection.';
-      }
-      
-      setError(errorMessage);
-      if (!append) {
-        setGifs([]);
-      }
+      // Fallback to sample data on API error
+      console.log('API error, falling back to sample data');
+      setTimeout(() => {
+        const sampleResults = getSampleSearchResults(query);
+        if (append) {
+          setGifs(prevGifs => [...prevGifs, ...sampleResults]);
+        } else {
+          setGifs(sampleResults);
+        }
+        setHasMore(false);
+        setOffset(currentOffset + 12);
+        setError('API unavailable, showing sample data');
+        setLoading(false);
+      }, 500);
+      return;
     }
     setLoading(false);
   };
 
-  // Function to fetch trending GIFs
+  // Modified fetchTrendingGifs function with sample data fallback
   const fetchTrendingGifs = async () => {
     setLoading(true);
     setError(null);
@@ -127,8 +249,15 @@ function App() {
     try {
       const apiKey = process.env.REACT_APP_GIPHY_API_KEY;
       
+      // Check if API key is missing or placeholder
       if (!apiKey || apiKey === 'your_api_key_here') {
-        throw new Error('Please set your Giphy API key in the .env file');
+        // Use sample data when API key is not set
+        console.log('Using sample data for trending GIFs (API key not set)');
+        setTimeout(() => {
+          setTrendingGifs(getSampleTrendingGifs());
+          setLoading(false);
+        }, 500); // Simulate network delay
+        return;
       }
 
       const response = await axios.get('https://api.giphy.com/v1/gifs/trending', {
@@ -138,17 +267,25 @@ function App() {
           rating: 'g',
         },
       });
-      
+    
       setTrendingGifs(response.data.data);
-      
+    
     } catch (error) {
       console.error('Error fetching trending GIFs: ', error);
-      setError('Failed to fetch trending GIFs. Please try again.');
+      
+      // Fallback to sample data on API error
+      console.log('API error, falling back to sample data for trending');
+      setTimeout(() => {
+        setTrendingGifs(getSampleTrendingGifs());
+        setError('API unavailable, showing sample data');
+        setLoading(false);
+      }, 500);
+      return;
     }
     setLoading(false);
   };
 
-  // Function to fetch random GIF
+  // Modified fetchRandomGif function with sample data fallback
   const fetchRandomGif = async (tag = '') => {
     setLoading(true);
     setError(null);
@@ -156,8 +293,15 @@ function App() {
     try {
       const apiKey = process.env.REACT_APP_GIPHY_API_KEY;
       
+      // Check if API key is missing or placeholder
       if (!apiKey || apiKey === 'your_api_key_here') {
-        throw new Error('Please set your Giphy API key in the .env file');
+        // Use sample data when API key is not set
+        console.log('Using sample data for random GIF (API key not set)');
+        setTimeout(() => {
+          setRandomGif(getSampleRandomGif());
+          setLoading(false);
+        }, 500); // Simulate network delay
+        return;
       }
 
       const response = await axios.get('https://api.giphy.com/v1/gifs/random', {
@@ -167,12 +311,20 @@ function App() {
           rating: 'g',
         },
       });
-      
+    
       setRandomGif(response.data.data);
-      
+    
     } catch (error) {
       console.error('Error fetching random GIF: ', error);
-      setError('Failed to fetch random GIF. Please try again.');
+      
+      // Fallback to sample data on API error
+      console.log('API error, falling back to sample data for random GIF');
+      setTimeout(() => {
+        setRandomGif(getSampleRandomGif());
+        setError('API unavailable, showing sample data');
+        setLoading(false);
+      }, 500);
+      return;
     }
     setLoading(false);
   };

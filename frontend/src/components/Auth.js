@@ -40,7 +40,7 @@ const Auth = ({ onLogin }) => {
         ? { email: formData.email, password: formData.password }
         : { username: formData.username, email: formData.email, password: formData.password };
 
-      const response = await axios.post(`http://localhost:5003${endpoint}`, requestData);
+      const response = await axios.post(endpoint, requestData);
 
       // Save token to localStorage
       localStorage.setItem('token', response.data.token);
