@@ -1,0 +1,474 @@
+import React, { useState, useEffect, useRef } from 'react';
+import axios from 'axios';
+import dummyUsers from './dummyUsers'; // Import dummy user data
+
+const Forum = ({ currentUser }) => {
+  const [posts, setPosts] = useState([]);
+  const [title, setTitle] = useState('');
+  const [content, setContent] = useState('');
+  const [gifUrl, setGifUrl] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  const [success, setSuccess] = useState('');
+  const [showChat, setShowChat] = useState(false);
+  const [selectedUser, setSelectedUser] = useState(null);
+  const [messages, setMessages] = useState([]);
+  const [newMessage, setNewMessage] = useState('');
+  const [showGifPicker, setShowGifPicker] = useState(false);
+  const [gifSearchTerm, setGifSearchTerm] = useState('');
+  const [gifResults, setGifResults] = useState([]);
+  const [gifLoading, setGifLoading] = useState(false);
+  const messagesEndRef = useRef(null);
+
+  // Fetch all forum posts
+  const fetchPosts = async () => {
+    try {
+      setLoading(true);
+      const response = await axios.get('http://localhost:5003/api/forum');
+      setPosts(response.data);
+    } catch (err) {
+      setError('Failed to fetch forum posts');
+      console.error(err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Create a new forum post
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setError('');
+    setSuccess('');
+
+    if (!title.trim() || !content.trim()) {
+      setError('Title and content are required');
+      return;
+    }
+
+    try {
+      const token = localStorage.getItem('token');
+      if (!token) {
+        setError('You must be logged in to post');
+        return;
+      }
+
+      const response = await axios.post(
+        'http://localhost:5003/api/forum',
+        { title, content, gifUrl },
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        }
+      );
+
+      setSuccess('Post created successfully!');
+      setTitle('');
+      setContent('');
+      setGifUrl('');
+      
+      // Refresh posts
+      fetchPosts();
+    } catch (err) {
+      setError(err.response?.data?.message || 'Failed to create post');
+    }
+  };
+
+  // Delete a forum post
+  const handleDelete = async (postId) => {
+    if (!window.confirm('Are you sure you want to delete this post?')) {
+      return;
+    }
+
+    try {
+      const token = localStorage.getItem('token');
+      await axios.delete(`http://localhost:5003/api/forum/${postId}`, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+
+      setSuccess('Post deleted successfully!');
+      // Refresh posts
+      fetchPosts();
+    } catch (err) {
+      setError(err.response?.data?.message || 'Failed to delete post');
+    }
+  };
+
+  // Open chat with a user
+  const openChat = (user) => {
+    setSelectedUser(user);
+    setShowChat(true);
+    // Initialize with some dummy messages
+    setMessages([
+      { id: 1, text: 'Hello there!', sender: user.username, time: '10:30 AM' },
+      { id: 2, text: 'Hi! How are you?', sender: 'You', time: '10:32 AM' },
+      { id: 3, text: 'I\'m doing great! Just browsing some GIFs.', sender: user.username, time: '10:33 AM' }
+    ]);
+  };
+
+  // Close chat
+  const closeChat = () => {
+    setShowChat(false);
+    setSelectedUser(null);
+    setMessages([]);
+    setNewMessage('');
+    setShowGifPicker(false);
+    setGifSearchTerm('');
+    setGifResults([]);
+  };
+
+  // Send a new message
+  const sendMessage = (e) => {
+    e.preventDefault();
+    if (newMessage.trim() === '' && !gifUrl) return;
+    
+    const message = {
+      id: messages.length + 1,
+      text: newMessage,
+      gifUrl: gifUrl,
+      sender: 'You',
+      time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+    };
+    
+    setMessages([...messages, message]);
+    setNewMessage('');
+    setGifUrl('');
+    setShowGifPicker(false);
+  };
+
+  // Search for GIFs
+  const searchGifs = async (term) => {
+    if (!term.trim()) {
+      setGifResults([]);
+      return;
+    }
+    
+    setGifLoading(true);
+    try {
+      const apiKey = process.env.REACT_APP_GIPHY_API_KEY;
+      const response = await axios.get(`https://api.giphy.com/v1/gifs/search`, {
+        params: {
+          q: term,
+          api_key: apiKey,
+          limit: 24
+        }
+      });
+      setGifResults(response.data.data);
+    } catch (err) {
+      console.error('Error searching GIFs:', err);
+    } finally {
+      setGifLoading(false);
+    }
+  };
+
+  // Handle GIF search input change
+  const handleGifSearchChange = (e) => {
+    const term = e.target.value;
+    setGifSearchTerm(term);
+    if (term.length > 2) {
+      searchGifs(term);
+    } else {
+      setGifResults([]);
+    }
+  };
+
+  // Select a GIF to send
+  const selectGif = (gifUrl) => {
+    setGifUrl(gifUrl);
+    setShowGifPicker(false);
+    setGifSearchTerm('');
+    setGifResults([]);
+  };
+
+  // Scroll to bottom of messages
+  useEffect(() => {
+    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [messages]);
+
+  useEffect(() => {
+    fetchPosts();
+  }, []);
+
+  // Format date for display
+  const formatDate = (dateString) => {
+    const options = { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' };
+    return new Date(dateString).toLocaleDateString(undefined, options);
+  };
+
+  return (
+    <div className="forum-layout">
+      {/* Sidebar Card */}
+      <div className="forum-sidebar">
+        <div className="card">
+          {/* Mac-style window controls */}
+          <div className="tools">
+            <div className="circle">
+              <span className="box red"></span>
+            </div>
+            <div className="circle">
+              <span className="box yellow"></span>
+            </div>
+            <div className="circle">
+              <span className="box green"></span>
+            </div>
+          </div>
+          
+          <div className="card__content">
+            <div className="sidebar-header">
+              <h3>Online Users</h3>
+            </div>
+            <div className="sidebar-content">
+              <div className="user-list">
+                {dummyUsers.map((user) => (
+                  <div key={user.id} className={`user-card ${user.status}`}>
+                    <img src={user.avatar} alt={user.username} className="user-avatar" />
+                    <div className="user-info">
+                      <div className="user-name">{user.username}</div>
+                      <div className="user-status">
+                        <span className={`status-indicator ${user.status}`}></span>
+                        {user.status === 'online' ? 'Online' : user.status === 'away' ? 'Away' : `Offline - ${user.lastActive}`}
+                      </div>
+                    </div>
+                    <button className="message-button" onClick={() => openChat(user)}>Message</button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Main Content Card */}
+      <div className="forum-main">
+        <div className="card">
+          {/* Mac-style window controls */}
+          <div className="tools">
+            <div className="circle">
+              <span className="box red"></span>
+            </div>
+            <div className="circle">
+              <span className="box yellow"></span>
+            </div>
+            <div className="circle">
+              <span className="box green"></span>
+            </div>
+          </div>
+          
+          <div className="card__content">
+            <div className="forum-header">
+              <h2>Community Forum</h2>
+            </div>
+
+            {error && <div className="error-message">{error}</div>}
+            {success && <div className="success-message">{success}</div>}
+
+            {/* Create Post Form */}
+            {currentUser && (
+              <div className="create-post-form">
+                <h3>Create New Post</h3>
+                <form onSubmit={handleSubmit}>
+                  <div className="form-group">
+                    <input
+                      type="text"
+                      placeholder="Post Title"
+                      value={title}
+                      onChange={(e) => setTitle(e.target.value)}
+                      className="form-input"
+                    />
+                  </div>
+                  <div className="form-group">
+                    <textarea
+                      placeholder="What would you like to share?"
+                      value={content}
+                      onChange={(e) => setContent(e.target.value)}
+                      className="form-textarea"
+                      rows="4"
+                    />
+                  </div>
+                  <div className="form-group">
+                    <input
+                      type="text"
+                      placeholder="GIF URL (optional)"
+                      value={gifUrl}
+                      onChange={(e) => setGifUrl(e.target.value)}
+                      className="form-input"
+                    />
+                  </div>
+                  <button type="submit" className="submit-button" disabled={loading}>
+                    {loading ? 'Posting...' : 'Create Post'}
+                  </button>
+                </form>
+              </div>
+            )}
+
+            {!currentUser && (
+              <div className="login-prompt">
+                <p>Please log in to create posts and participate in discussions.</p>
+              </div>
+            )}
+
+            {/* Forum Posts */}
+            <div className="forum-posts">
+              <h3>Recent Posts</h3>
+              <div className="posts-container">
+                {loading && posts.length === 0 ? (
+                  <div className="loading">Loading posts...</div>
+                ) : posts.length === 0 ? (
+                  <p className="no-posts">No posts yet. Be the first to create one!</p>
+                ) : (
+                  posts.map((post) => (
+                    <div key={post._id} className="forum-post">
+                      <div className="post-header">
+                        <h4 className="post-title">{post.title}</h4>
+                        <div className="post-meta">
+                          <span className="post-author">by {post.username}</span>
+                          <span className="post-date">{formatDate(post.createdAt)}</span>
+                        </div>
+                      </div>
+                      <div className="post-content">
+                        <p>{post.content}</p>
+                        {post.gifUrl && (
+                          <div className="post-gif">
+                            <img src={post.gifUrl} alt="Post GIF" className="gif-image" />
+                          </div>
+                        )}
+                      </div>
+                      {currentUser && currentUser.id === post.userId && (
+                        <div className="post-actions">
+                          <button 
+                            className="delete-button"
+                            onClick={() => handleDelete(post._id)}
+                          >
+                            Delete
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Chat Modal */}
+      {showChat && selectedUser && (
+        <div className="modal-overlay" onClick={closeChat}>
+          <div className="chat-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="card">
+              <div className="tools">
+                <div className="circle">
+                  <span className="box red" onClick={closeChat}></span>
+                </div>
+                <div className="circle">
+                  <span className="box yellow"></span>
+                </div>
+                <div className="circle">
+                  <span className="box green"></span>
+                </div>
+                <div className="close-button" onClick={closeChat}>×</div>
+              </div>
+              
+              <div className="card__content" style={{ position: 'relative', paddingBottom: '70px' }}>
+                <div className="chat-header">
+                  <h3>Chat with {selectedUser.username}</h3>
+                </div>
+                
+                <div className="chat-messages">
+                  {messages.map((message) => (
+                    <div 
+                      key={message.id} 
+                      className={`message ${message.sender === 'You' ? 'sent' : 'received'}`}
+                    >
+                      <div className="message-content">
+                        {message.text && <div className="message-text">{message.text}</div>}
+                        {message.gifUrl && (
+                          <div className="message-gif">
+                            <img src={message.gifUrl} alt="GIF" className="gif-image" />
+                          </div>
+                        )}
+                        <div className="message-time">{message.time}</div>
+                      </div>
+                    </div>
+                  ))}
+                  <div ref={messagesEndRef} />
+                </div>
+                
+                <div className="chat-input">
+                  <form onSubmit={sendMessage}>
+                    <div className="input-container">
+                      <input
+                        type="text"
+                        value={newMessage}
+                        onChange={(e) => setNewMessage(e.target.value)}
+                        placeholder="Type your message..."
+                        className="message-input"
+                      />
+                      <button 
+                        type="button" 
+                        className="gif-button"
+                        onClick={() => setShowGifPicker(!showGifPicker)}
+                      >
+                        GIF
+                      </button>
+                      <button type="submit" className="send-button">Send</button>
+                    </div>
+                  </form>
+                  
+                  {showGifPicker && (
+                    <div className="gif-picker">
+                      <div className="gif-search">
+                        <input
+                          type="text"
+                          value={gifSearchTerm}
+                          onChange={handleGifSearchChange}
+                          placeholder="Search for GIFs..."
+                          className="gif-search-input"
+                        />
+                      </div>
+                      <div className="gif-results">
+                        {gifLoading ? (
+                          <div className="gif-loading">Loading GIFs...</div>
+                        ) : gifResults.length > 0 ? (
+                          gifResults.map((gif) => (
+                            <img
+                              key={gif.id}
+                              src={gif.images.fixed_height_small.url}
+                              alt={gif.title}
+                              className="gif-result"
+                              onClick={() => selectGif(gif.images.original.url)}
+                            />
+                          ))
+                        ) : (
+                          <div className="no-gifs">No GIFs found. Try another search.</div>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                  
+                  {gifUrl && (
+                    <div className="selected-gif-preview">
+                      <img src={gifUrl} alt="Selected GIF" className="gif-preview" />
+                      <button 
+                        type="button" 
+                        className="remove-gif"
+                        onClick={() => setGifUrl('')}
+                      >
+                        ×
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+
+export default Forum;
