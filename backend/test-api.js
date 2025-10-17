@@ -3,7 +3,7 @@ const axios = require('axios');
 async function testAPI() {
   try {
     console.log('Testing login endpoint...');
-    const response = await axios.post('http://localhost:5003/api/auth/login', {
+    const response = await axios.post('http://localhost:5005/api/auth/login', {
       email: 'test@example.com',
       password: 'password123'
     });

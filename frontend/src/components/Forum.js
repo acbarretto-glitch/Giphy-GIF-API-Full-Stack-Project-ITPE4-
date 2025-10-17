@@ -1,6 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
 import axios from 'axios';
-import dummyUsers from './dummyUsers'; // Import dummy user data
 
 const Forum = ({ currentUser }) => {
   const [posts, setPosts] = useState([]);
@@ -18,19 +17,54 @@ const Forum = ({ currentUser }) => {
   const [gifSearchTerm, setGifSearchTerm] = useState('');
   const [gifResults, setGifResults] = useState([]);
   const [gifLoading, setGifLoading] = useState(false);
+  const [users, setUsers] = useState([]); // For real user data
   const messagesEndRef = useRef(null);
 
   // Fetch all forum posts
   const fetchPosts = async () => {
     try {
       setLoading(true);
-      const response = await axios.get('http://localhost:5003/api/forum');
+      const response = await axios.get('http://localhost:5005/api/forum');
       setPosts(response.data);
     } catch (err) {
       setError('Failed to fetch forum posts');
       console.error(err);
     } finally {
       setLoading(false);
+    }
+  };
+
+  // Fetch all users for chat
+  const fetchUsers = async () => {
+    try {
+      const token = localStorage.getItem('token');
+      if (!token) return;
+      
+      const response = await axios.get('http://localhost:5005/api/auth/users', {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+      setUsers(response.data);
+    } catch (err) {
+      console.error('Failed to fetch users:', err);
+    }
+  };
+
+  // Fetch messages between current user and selected user
+  const fetchMessages = async (userId) => {
+    try {
+      const token = localStorage.getItem('token');
+      if (!token) return;
+      
+      const response = await axios.get(`http://localhost:5005/api/messages/${userId}`, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+      setMessages(response.data);
+    } catch (err) {
+      console.error('Failed to fetch messages:', err);
     }
   };
 
@@ -53,7 +87,7 @@ const Forum = ({ currentUser }) => {
       }
 
       const response = await axios.post(
-        'http://localhost:5003/api/forum',
+        'http://localhost:5005/api/forum',
         { title, content, gifUrl },
         {
           headers: {
@@ -82,7 +116,7 @@ const Forum = ({ currentUser }) => {
 
     try {
       const token = localStorage.getItem('token');
-      await axios.delete(`http://localhost:5003/api/forum/${postId}`, {
+      await axios.delete(`http://localhost:5005/api/forum/${postId}`, {
         headers: {
           Authorization: `Bearer ${token}`,
         },
@@ -97,15 +131,11 @@ const Forum = ({ currentUser }) => {
   };
 
   // Open chat with a user
-  const openChat = (user) => {
+  const openChat = async (user) => {
     setSelectedUser(user);
     setShowChat(true);
-    // Initialize with some dummy messages
-    setMessages([
-      { id: 1, text: 'Hello there!', sender: user.username, time: '10:30 AM' },
-      { id: 2, text: 'Hi! How are you?', sender: 'You', time: '10:32 AM' },
-      { id: 3, text: 'I\'m doing great! Just browsing some GIFs.', sender: user.username, time: '10:33 AM' }
-    ]);
+    // Fetch real messages
+    await fetchMessages(user.id);
   };
 
   // Close chat
@@ -120,22 +150,40 @@ const Forum = ({ currentUser }) => {
   };
 
   // Send a new message
-  const sendMessage = (e) => {
+  const sendMessage = async (e) => {
     e.preventDefault();
     if (newMessage.trim() === '' && !gifUrl) return;
     
-    const message = {
-      id: messages.length + 1,
-      text: newMessage,
-      gifUrl: gifUrl,
-      sender: 'You',
-      time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-    };
-    
-    setMessages([...messages, message]);
-    setNewMessage('');
-    setGifUrl('');
-    setShowGifPicker(false);
+    try {
+      const token = localStorage.getItem('token');
+      if (!token) {
+        setError('You must be logged in to send messages');
+        return;
+      }
+      
+      const response = await axios.post(
+        'http://localhost:5005/api/messages',
+        {
+          receiverId: selectedUser.id,
+          content: newMessage,
+          gifUrl: gifUrl || null
+        },
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        }
+      );
+      
+      // Add the new message to the messages list
+      setMessages([...messages, response.data]);
+      setNewMessage('');
+      setGifUrl('');
+      setShowGifPicker(false);
+    } catch (err) {
+      console.error('Failed to send message:', err);
+      setError('Failed to send message');
+    }
   };
 
   // Search for GIFs
@@ -189,6 +237,7 @@ const Forum = ({ currentUser }) => {
 
   useEffect(() => {
     fetchPosts();
+    fetchUsers();
   }, []);
 
   // Format date for display
@@ -221,14 +270,18 @@ const Forum = ({ currentUser }) => {
             </div>
             <div className="sidebar-content">
               <div className="user-list">
-                {dummyUsers.map((user) => (
-                  <div key={user.id} className={`user-card ${user.status}`}>
-                    <img src={user.avatar} alt={user.username} className="user-avatar" />
+                {users.map((user) => (
+                  <div key={user.id} className="user-card online">
+                    <div className="user-avatar">
+                      <div className="avatar-placeholder">
+                        {user.username.charAt(0).toUpperCase()}
+                      </div>
+                    </div>
                     <div className="user-info">
                       <div className="user-name">{user.username}</div>
                       <div className="user-status">
-                        <span className={`status-indicator ${user.status}`}></span>
-                        {user.status === 'online' ? 'Online' : user.status === 'away' ? 'Away' : `Offline - ${user.lastActive}`}
+                        <span className="status-indicator online"></span>
+                        Online
                       </div>
                     </div>
                     <button className="message-button" onClick={() => openChat(user)}>Message</button>
@@ -381,16 +434,16 @@ const Forum = ({ currentUser }) => {
                   {messages.map((message) => (
                     <div 
                       key={message.id} 
-                      className={`message ${message.sender === 'You' ? 'sent' : 'received'}`}
+                      className={`message ${message.senderId === currentUser.id ? 'sent' : 'received'}`}
                     >
                       <div className="message-content">
-                        {message.text && <div className="message-text">{message.text}</div>}
+                        {message.content && <div className="message-text">{message.content}</div>}
                         {message.gifUrl && (
                           <div className="message-gif">
                             <img src={message.gifUrl} alt="GIF" className="gif-image" />
                           </div>
                         )}
-                        <div className="message-time">{message.time}</div>
+                        <div className="message-time">{new Date(message.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</div>
                       </div>
                     </div>
                   ))}

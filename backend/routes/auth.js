@@ -1,39 +1,41 @@
 const express = require('express');
-const jwt = require('jsonwebtoken');
-const User = require('../models/User');
-const authMiddleware = require('../middleware/auth');
-
 const router = express.Router();
+const User = require('../models/User');
+const jwt = require('jsonwebtoken');
+const bcrypt = require('bcryptjs');
+const authMiddleware = require('../middleware/auth');
 
 // Register a new user
 router.post('/register', async (req, res) => {
   try {
     const { username, email, password } = req.body;
 
-    // Check if user already exists
-    const existingUser = await User.findOne({ 
-      $or: [{ email }, { username }] 
-    });
-
-    if (existingUser) {
-      return res.status(400).json({ 
-        message: 'User with this email or username already exists' 
-      });
+    // Validate input
+    if (!username || !email || !password) {
+      return res.status(400).json({ message: 'Username, email, and password are required' });
     }
+
+    if (password.length < 6) {
+      return res.status(400).json({ message: 'Password must be at least 6 characters' });
+    }
+
+    // Hash password
+    const saltRounds = 10;
+    const hashedPassword = await bcrypt.hash(password, saltRounds);
 
     // Create new user
     const user = new User({
       username,
       email,
-      password
+      password: hashedPassword
     });
 
-    await user.save();
+    const newUser = await user.save();
 
     // Generate JWT token
     const token = jwt.sign(
-      { userId: user._id },
-      process.env.JWT_SECRET || 'fallback_secret_key',
+      { _id: newUser._id, username: newUser.username, email: newUser.email },
+      process.env.JWT_SECRET,
       { expiresIn: '7d' }
     );
 
@@ -41,12 +43,15 @@ router.post('/register', async (req, res) => {
       message: 'User registered successfully',
       token,
       user: {
-        id: user._id,
-        username: user.username,
-        email: user.email
+        id: newUser._id,
+        username: newUser.username,
+        email: newUser.email
       }
     });
   } catch (error) {
+    if (error.message.includes('already exists')) {
+      return res.status(400).json({ message: error.message });
+    }
     res.status(500).json({ message: error.message });
   }
 });
@@ -56,6 +61,11 @@ router.post('/login', async (req, res) => {
   try {
     const { email, password } = req.body;
 
+    // Validate input
+    if (!email || !password) {
+      return res.status(400).json({ message: 'Email and password are required' });
+    }
+
     // Find user by email
     const user = await User.findOne({ email });
     if (!user) {
@@ -63,15 +73,15 @@ router.post('/login', async (req, res) => {
     }
 
     // Check password
-    const isMatch = await user.comparePassword(password);
+    const isMatch = await bcrypt.compare(password, user.password);
     if (!isMatch) {
       return res.status(400).json({ message: 'Invalid credentials' });
     }
 
     // Generate JWT token
     const token = jwt.sign(
-      { userId: user._id },
-      process.env.JWT_SECRET || 'fallback_secret_key',
+      { _id: user._id, username: user.username, email: user.email },
+      process.env.JWT_SECRET,
       { expiresIn: '7d' }
     );
 
@@ -100,6 +110,103 @@ router.get('/profile', authMiddleware, async (req, res) => {
         createdAt: req.user.createdAt
       }
     });
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+});
+
+// Update user profile (protected route)
+router.put('/profile', authMiddleware, async (req, res) => {
+  try {
+    const { username, email } = req.body;
+    
+    // Validate input
+    if (!username && !email) {
+      return res.status(400).json({ message: 'Username or email is required' });
+    }
+    
+    // Check if email already exists (if updating email)
+    if (email) {
+      const existingUser = await User.findOne({ email });
+      if (existingUser && existingUser._id !== req.user._id) {
+        return res.status(400).json({ message: 'Email already in use' });
+      }
+    }
+    
+    // Check if username already exists (if updating username)
+    if (username) {
+      const existingUser = await User.findOne({ username });
+      if (existingUser && existingUser._id !== req.user._id) {
+        return res.status(400).json({ message: 'Username already in use' });
+      }
+    }
+    
+    // Update user in database
+    const { data, error } = await supabase
+      .from('users')
+      .update({ username, email })
+      .eq('id', req.user._id)
+      .select();
+
+    if (error) {
+      throw new Error(error.message);
+    }
+
+    if (data && data.length > 0) {
+      res.json({
+        message: 'Profile updated successfully',
+        user: {
+          id: data[0].id,
+          username: data[0].username,
+          email: data[0].email,
+          createdAt: data[0].created_at
+        }
+      });
+    } else {
+      throw new Error('Failed to update user');
+    }
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+});
+
+// Get list of users (for chat functionality)
+router.get('/users', authMiddleware, async (req, res) => {
+  try {
+    // Get all users from database
+    const { data, error } = await supabase
+      .from('users')
+      .select('id, username, email, created_at');
+
+    if (error) {
+      throw new Error(error.message);
+    }
+
+    res.json(data);
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+});
+
+// Get specific user info
+router.get('/users/:id', authMiddleware, async (req, res) => {
+  try {
+    // Get specific user from database
+    const { data, error } = await supabase
+      .from('users')
+      .select('id, username, email, created_at')
+      .eq('id', req.params.id)
+      .single();
+
+    if (error) {
+      throw new Error(error.message);
+    }
+
+    if (!data) {
+      return res.status(404).json({ message: 'User not found' });
+    }
+
+    res.json(data);
   } catch (error) {
     res.status(500).json({ message: error.message });
   }

@@ -6,7 +6,7 @@ async function testFrontendBackend() {
     console.log('Testing frontend to backend communication...');
     
     // Test if we can access the backend API
-    const response = await axios.post('http://localhost:5003/api/auth/login', {
+    const response = await axios.post('http://localhost:5005/api/auth/login', {
       email: 'test@example.com',
       password: 'password123'
     });

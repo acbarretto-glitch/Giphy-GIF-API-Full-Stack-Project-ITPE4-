@@ -34,11 +34,25 @@ function App() {
   useEffect(() => {
     const token = localStorage.getItem('token');
     if (token) {
-      // In a real app, you would verify the token with the backend
-      // For now, we'll just set a mock user
-      setCurrentUser({ id: 'user123', username: 'testuser', email: 'test@example.com' });
+      // Verify the token with the backend
+      verifyToken(token);
     }
   }, []);
+
+  // Verify token with backend
+  const verifyToken = async (token) => {
+    try {
+      const response = await axios.get('http://localhost:5005/api/auth/profile', {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+      setCurrentUser(response.data.user);
+    } catch (error) {
+      // Token is invalid, remove it
+      localStorage.removeItem('token');
+    }
+  };
 
   // Handle user login
   const handleLogin = (user) => {
@@ -51,116 +65,7 @@ function App() {
     setCurrentUser(null);
   };
 
-  // Sample data for API-less operation
-  const sampleGifData = [
-    {
-      id: 'sample1',
-      url: 'https://giphy.com/gifs/sample-animation-1',
-      images: {
-        fixed_height_small: {
-          url: 'https://media.giphy.com/media/3o7TKSjRrfIPjeiVyM/giphy.gif'
-        },
-        fixed_height: {
-          url: 'https://media.giphy.com/media/3o7TKSjRrfIPjeiVyM/giphy.gif',
-          width: '480',
-          height: '270'
-        },
-        original: {
-          url: 'https://media.giphy.com/media/3o7TKSjRrfIPjeiVyM/giphy.gif',
-          width: '480',
-          height: '270'
-        }
-      },
-      title: 'Sample Animation 1',
-      username: 'sample_user'
-    },
-    {
-      id: 'sample2',
-      url: 'https://giphy.com/gifs/sample-animation-2',
-      images: {
-        fixed_height_small: {
-          url: 'https://media.giphy.com/media/3o7TKsQ8UQX6jN9r6M/giphy.gif'
-        },
-        fixed_height: {
-          url: 'https://media.giphy.com/media/3o7TKsQ8UQX6jN9r6M/giphy.gif',
-          width: '480',
-          height: '270'
-        },
-        original: {
-          url: 'https://media.giphy.com/media/3o7TKsQ8UQX6jN9r6M/giphy.gif',
-          width: '480',
-          height: '270'
-        }
-      },
-      title: 'Sample Animation 2',
-      username: 'sample_user'
-    },
-    {
-      id: 'sample3',
-      url: 'https://giphy.com/gifs/sample-animation-3',
-      images: {
-        fixed_height_small: {
-          url: 'https://media.giphy.com/media/l0HlG8vJXW0X5J1vW/giphy.gif'
-        },
-        fixed_height: {
-          url: 'https://media.giphy.com/media/l0HlG8vJXW0X5J1vW/giphy.gif',
-          width: '480',
-          height: '270'
-        },
-        original: {
-          url: 'https://media.giphy.com/media/l0HlG8vJXW0X5J1vW/giphy.gif',
-          width: '480',
-          height: '270'
-        }
-      },
-      title: 'Sample Animation 3',
-      username: 'sample_user'
-    },
-    {
-      id: 'sample4',
-      url: 'https://giphy.com/gifs/sample-animation-4',
-      images: {
-        fixed_height_small: {
-          url: 'https://media.giphy.com/media/ASd0Ukj0y3qMM/giphy.gif'
-        },
-        fixed_height: {
-          url: 'https://media.giphy.com/media/ASd0Ukj0y3qMM/giphy.gif',
-          width: '480',
-          height: '270'
-        },
-        original: {
-          url: 'https://media.giphy.com/media/ASd0Ukj0y3qMM/giphy.gif',
-          width: '480',
-          height: '270'
-        }
-      },
-      title: 'Sample Animation 4',
-      username: 'sample_user'
-    }
-  ];
-
-  // Function to get sample trending GIFs
-  const getSampleTrendingGifs = () => {
-    return [...sampleGifData];
-  };
-
-  // Function to get sample search results
-  const getSampleSearchResults = (query) => {
-    // Return sample data with some variation based on query
-    return sampleGifData.map((gif, index) => ({
-      ...gif,
-      title: `${gif.title} - ${query}`,
-      id: `sample-${query}-${index}`
-    }));
-  };
-
-  // Function to get sample random GIF
-  const getSampleRandomGif = () => {
-    const randomIndex = Math.floor(Math.random() * sampleGifData.length);
-    return sampleGifData[randomIndex];
-  };
-
-  // Modified fetchGifs function with sample data fallback
+  // Function to fetch GIFs from GIPHY API
   const fetchGifs = async (query, currentOffset = 0, append = false) => {
     if (!query.trim()) {
       setError('Please enter a search term');
@@ -178,20 +83,9 @@ function App() {
       const apiKey = process.env.REACT_APP_GIPHY_API_KEY;
       
       // Check if API key is missing or placeholder
-      if (!apiKey || apiKey === 'your_api_key_here') {
-        // Use sample data when API key is not set
-        console.log('Using sample data for search results (API key not set)');
-        setTimeout(() => {
-          const sampleResults = getSampleSearchResults(query);
-          if (append) {
-            setGifs(prevGifs => [...prevGifs, ...sampleResults]);
-          } else {
-            setGifs(sampleResults);
-          }
-          setHasMore(false); // No pagination for sample data
-          setOffset(currentOffset + 12);
-          setLoading(false);
-        }, 500); // Simulate network delay
+      if (!apiKey || apiKey === 'your_api_key_here' || apiKey === 'dc6zaTOxFJmzC') {
+        setError('Please set a valid GIPHY API key in the .env file');
+        setLoading(false);
         return;
       }
 
@@ -204,8 +98,6 @@ function App() {
           rating: 'g', // Safe content
         },
       });
-      
-      console.log('API Response:', response.data);
       
       if (append) {
         setGifs(prevGifs => [...prevGifs, ...response.data.data]);
@@ -221,27 +113,12 @@ function App() {
       
     } catch (error) {
       console.error('Error fetching data: ', error);
-      
-      // Fallback to sample data on API error
-      console.log('API error, falling back to sample data');
-      setTimeout(() => {
-        const sampleResults = getSampleSearchResults(query);
-        if (append) {
-          setGifs(prevGifs => [...prevGifs, ...sampleResults]);
-        } else {
-          setGifs(sampleResults);
-        }
-        setHasMore(false);
-        setOffset(currentOffset + 12);
-        setError('API unavailable, showing sample data');
-        setLoading(false);
-      }, 500);
-      return;
+      setError('Failed to fetch GIFs. Please check your API key and internet connection.');
     }
     setLoading(false);
   };
 
-  // Modified fetchTrendingGifs function with sample data fallback
+  // Function to fetch trending GIFs from GIPHY API
   const fetchTrendingGifs = async () => {
     setLoading(true);
     setError(null);
@@ -250,13 +127,9 @@ function App() {
       const apiKey = process.env.REACT_APP_GIPHY_API_KEY;
       
       // Check if API key is missing or placeholder
-      if (!apiKey || apiKey === 'your_api_key_here') {
-        // Use sample data when API key is not set
-        console.log('Using sample data for trending GIFs (API key not set)');
-        setTimeout(() => {
-          setTrendingGifs(getSampleTrendingGifs());
-          setLoading(false);
-        }, 500); // Simulate network delay
+      if (!apiKey || apiKey === 'your_api_key_here' || apiKey === 'dc6zaTOxFJmzC') {
+        setError('Please set a valid GIPHY API key in the .env file');
+        setLoading(false);
         return;
       }
 
@@ -272,20 +145,12 @@ function App() {
     
     } catch (error) {
       console.error('Error fetching trending GIFs: ', error);
-      
-      // Fallback to sample data on API error
-      console.log('API error, falling back to sample data for trending');
-      setTimeout(() => {
-        setTrendingGifs(getSampleTrendingGifs());
-        setError('API unavailable, showing sample data');
-        setLoading(false);
-      }, 500);
-      return;
+      setError('Failed to fetch trending GIFs. Please check your API key and internet connection.');
     }
     setLoading(false);
   };
 
-  // Modified fetchRandomGif function with sample data fallback
+  // Function to fetch random GIF from GIPHY API
   const fetchRandomGif = async (tag = '') => {
     setLoading(true);
     setError(null);
@@ -294,13 +159,9 @@ function App() {
       const apiKey = process.env.REACT_APP_GIPHY_API_KEY;
       
       // Check if API key is missing or placeholder
-      if (!apiKey || apiKey === 'your_api_key_here') {
-        // Use sample data when API key is not set
-        console.log('Using sample data for random GIF (API key not set)');
-        setTimeout(() => {
-          setRandomGif(getSampleRandomGif());
-          setLoading(false);
-        }, 500); // Simulate network delay
+      if (!apiKey || apiKey === 'your_api_key_here' || apiKey === 'dc6zaTOxFJmzC') {
+        setError('Please set a valid GIPHY API key in the .env file');
+        setLoading(false);
         return;
       }
 
@@ -316,15 +177,7 @@ function App() {
     
     } catch (error) {
       console.error('Error fetching random GIF: ', error);
-      
-      // Fallback to sample data on API error
-      console.log('API error, falling back to sample data for random GIF');
-      setTimeout(() => {
-        setRandomGif(getSampleRandomGif());
-        setError('API unavailable, showing sample data');
-        setLoading(false);
-      }, 500);
-      return;
+      setError('Failed to fetch random GIF. Please check your API key and internet connection.');
     }
     setLoading(false);
   };
@@ -1023,7 +876,7 @@ function App() {
               {/* Logout Button */}
               <button className="control-button" onClick={handleLogout} title="Logout">
                 <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                  <path d="M9 21H5C4.46957 21 3.96086 20.7893 3.58579 20.4142C3.21071 20.0391 3 19.5304 3 19V5C3 4.46957 3.21071 3.96086 3.58579 3.58579C3.96086 3.21071 4.46957 3 5 3H9" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+                  <path d="M9 21H5C4.46957 21 3.96086 20.7893 3.58579 20.4142C3.21071 20.0391 3 19.5304 3 19V5C3 4.46957 3.96086 3.21071 3.58579 3.58579C3.21071 3.21071 4.46957 3 5 3H9" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
                   <path d="M16 17L21 12L16 7" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
                   <path d="M21 12H9" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
                 </svg>

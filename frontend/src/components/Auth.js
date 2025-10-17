@@ -35,7 +35,7 @@ const Auth = ({ onLogin }) => {
       }
 
       // API call
-      const endpoint = isLogin ? '/api/auth/login' : '/api/auth/register';
+      const endpoint = isLogin ? 'http://localhost:5005/api/auth/login' : 'http://localhost:5005/api/auth/register';
       const requestData = isLogin 
         ? { email: formData.email, password: formData.password }
         : { username: formData.username, email: formData.email, password: formData.password };

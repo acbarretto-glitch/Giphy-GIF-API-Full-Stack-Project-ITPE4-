@@ -6,7 +6,7 @@ async function testRandomGif() {
     console.log('Testing random GIF endpoint...');
     
     // Test if we can access the backend API
-    const response = await axios.get('http://localhost:5003/api/forum');
+    const response = await axios.get('http://localhost:5005/api/forum');
     
     console.log('Backend API test successful:');
     console.log('Status:', response.status);

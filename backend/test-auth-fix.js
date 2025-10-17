@@ -6,7 +6,7 @@ async function testAuth() {
     console.log('Testing authentication endpoints...');
     
     // Test login with existing test user
-    const loginResponse = await axios.post('http://localhost:5003/api/auth/login', {
+    const loginResponse = await axios.post('http://localhost:5005/api/auth/login', {
       email: 'test@example.com',
       password: 'password123'
     });
@@ -17,7 +17,7 @@ async function testAuth() {
     const token = loginResponse.data.token;
     
     // Test profile access with token
-    const profileResponse = await axios.get('http://localhost:5003/api/auth/profile', {
+    const profileResponse = await axios.get('http://localhost:5005/api/auth/profile', {
       headers: {
         'Authorization': `Bearer ${token}`
       }

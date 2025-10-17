@@ -17,14 +17,18 @@ const authMiddleware = async (req, res, next) => {
     const decoded = jwt.verify(token, process.env.JWT_SECRET || 'fallback_secret_key');
     
     // Add user to request object
-    const user = await User.findById(decoded.userId);
+    const user = await User.findById(decoded._id);
     if (!user) {
       return res.status(401).json({ message: 'Token is not valid' });
     }
     
-    // Remove password from user object
-    const { password, ...userWithoutPassword } = user;
-    req.user = userWithoutPassword;
+    // Format user object to match what we need
+    req.user = {
+      _id: user._id,
+      username: user.username,
+      email: user.email,
+      createdAt: user.createdAt
+    };
     
     next();
   } catch (error) {

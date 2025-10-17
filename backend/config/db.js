@@ -2,6 +2,7 @@
 const mongoose = require('mongoose');
 const { Pool } = require('pg');
 const mysql = require('mysql2');
+const supabase = require('./supabase');
 
 // Get database type from environment variables
 const dbType = process.env.DB_TYPE || 'mongodb';
@@ -61,6 +62,29 @@ const connectMySQL = async () => {
   }
 };
 
+// Supabase connection
+const connectSupabase = async () => {
+  try {
+    // Test the connection by fetching users table info
+    const { data, error } = await supabase
+      .from('users')
+      .select('id')
+      .limit(1);
+
+    if (error) {
+      console.error(`Supabase connection error: ${error.message}`);
+      // Don't exit here as the table might not exist yet
+    } else {
+      console.log('Supabase Connected');
+    }
+    
+    return supabase;
+  } catch (error) {
+    console.error(`Error: ${error.message}`);
+    process.exit(1);
+  }
+};
+
 // Mock database connection for testing purposes
 console.log('Using in-memory storage for testing');
 
@@ -73,4 +97,4 @@ const dbConnection = {
   }
 };
 
-module.exports = dbConnection;
+module.exports = connectSupabase;
