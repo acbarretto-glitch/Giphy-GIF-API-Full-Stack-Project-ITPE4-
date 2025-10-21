@@ -44,6 +44,14 @@ app.use('/api/gif', gifRouter);
 const notificationsRouter = require('./routes/notifications');
 app.use('/api/notifications', notificationsRouter);
 
+// Comments routes
+const commentsRouter = require('./routes/comments');
+app.use('/api/comments', commentsRouter);
+
+// Likes routes
+const likesRouter = require('./routes/likes');
+app.use('/api/likes', likesRouter);
+
 // Test database connection
 app.get('/test-db', async (req, res) => {
   try {

@@ -241,8 +241,82 @@ h1 {
   margin-bottom: 1.5rem;
   text-shadow: 0 0 5px #ff005e, 0 0 10px #ff005e, 0 0 20px #ff005e, 0 0 40px #ff005e, 0 0 80px #ff005e;
   animation: glow 1.5s infinite alternate;
-  transition: color 0.3s;
+  transition: all 0.3s ease;
   letter-spacing: 0.02em;
+  cursor: pointer;
+  user-select: none;
+}
+
+h1:hover {
+  transform: scale(1.05);
+  text-shadow: 0 0 10px #00d4ff, 0 0 20px #00d4ff, 0 0 40px #00d4ff, 0 0 80px #00d4ff, 0 0 160px #00d4ff;
+}
+
+h1:active {
+  transform: scale(0.98);
+}
+
+/* Back Button Styles - Simplified */
+.back-button-container {
+  position: absolute;
+  top: 100px;
+  left: 20px;
+  z-index: 50;
+  animation: fadeIn 0.3s ease;
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.back-button {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.5rem 0.9rem;
+  background: rgba(255, 255, 255, 0.25);
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  border-radius: 8px;
+  color: #2d3748;
+  font-size: 0.875rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  backdrop-filter: blur(10px);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+}
+
+.back-button:hover {
+  background: rgba(255, 255, 255, 0.4);
+  border-color: rgba(255, 255, 255, 0.5);
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+}
+
+.back-button:active {
+  transform: translateY(0);
+}
+
+.back-button svg {
+  width: 16px;
+  height: 16px;
+  stroke: currentColor;
+}
+
+.App.dark-mode .back-button {
+  background: rgba(45, 55, 72, 0.4);
+  border-color: rgba(160, 174, 192, 0.3);
+  color: #e2e8f0;
+}
+
+.App.dark-mode .back-button:hover {
+  background: rgba(45, 55, 72, 0.6);
+  border-color: rgba(160, 174, 192, 0.5);
 }
 
 /* Navigation Tabs */
@@ -252,6 +326,15 @@ h1 {
   gap: 10px;
   margin-bottom: 30px;
   flex-wrap: wrap;
+  transition: opacity 0.4s ease, transform 0.4s ease;
+}
+
+/* Hide navigation tabs when search results are shown */
+.App.searched .nav-tabs {
+  opacity: 0;
+  transform: translateY(-20px);
+  pointer-events: none;
+  position: absolute;
 }
 
 .nav-tab {
@@ -291,6 +374,15 @@ h1 {
   max-width: 800px;
   margin-left: auto;
   margin-right: auto;
+  transition: opacity 0.4s ease, transform 0.4s ease;
+}
+
+/* Hide category buttons when search results are shown */
+.App.searched .category-buttons {
+  opacity: 0;
+  transform: translateY(-20px);
+  pointer-events: none;
+  position: absolute;
 }
 
 .category-btn {
@@ -384,6 +476,15 @@ h1 {
   gap: 15px;
   align-items: flex-start;
   flex-wrap: nowrap;
+  transition: opacity 0.4s ease, transform 0.4s ease;
+}
+
+/* Hide search container when results are shown */
+.App.searched .search-container {
+  opacity: 0;
+  transform: translateY(-20px);
+  pointer-events: none;
+  position: absolute;
 }
 
 .search-input {
@@ -452,19 +553,20 @@ h1 {
   grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
   gap: 1.5rem;
   padding: 20px;
+  padding-right: 10px;
   width: 100%;
   max-width: 1200px;
-  animation: slideUpContainer 0.8s ease-out;
+  animation: fadeInUp 0.6s ease-out;
+  max-height: calc(100vh - 350px);
+  overflow-y: auto;
+  overflow-x: hidden;
 }
 
-.gif-container.slide-down {
-  animation: slideDownContainer 0.6s ease-in forwards;
-}
-
-@keyframes slideUpContainer {
+/* Fade in and slide up animation for GIF container */
+@keyframes fadeInUp {
   0% {
     opacity: 0;
-    transform: translateY(100px);
+    transform: translateY(30px);
   }
   100% {
     opacity: 1;
@@ -472,6 +574,42 @@ h1 {
   }
 }
 
+/* Scrollbar Styling for GIF Container */
+.gif-container::-webkit-scrollbar {
+  width: 10px;
+}
+
+.gif-container::-webkit-scrollbar-track {
+  background: #f1f1f1;
+  border-radius: 10px;
+}
+
+.App.dark-mode .gif-container::-webkit-scrollbar-track {
+  background: #2d3748;
+}
+
+.gif-container::-webkit-scrollbar-thumb {
+  background: #cbd5e0;
+  border-radius: 10px;
+}
+
+.App.dark-mode .gif-container::-webkit-scrollbar-thumb {
+  background: #4a5568;
+}
+
+.gif-container::-webkit-scrollbar-thumb:hover {
+  background: #a0aec0;
+}
+
+.App.dark-mode .gif-container::-webkit-scrollbar-thumb:hover {
+  background: #718096;
+}
+
+.gif-container.slide-down {
+  animation: slideDownContainer 0.6s ease-in forwards;
+}
+
+/* Slide down animation for when going home */
 @keyframes slideDownContainer {
   0% {
     opacity: 1;
@@ -490,36 +628,15 @@ h1 {
   padding: 15px;
   box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
   transition: transform 0.2s, box-shadow 0.2s;
-  animation: slideUpCard 0.6s ease-out;
+  animation: fadeInUpCard 0.5s ease-out;
   animation-fill-mode: both;
 }
 
-.gif-card.slide-down {
-  animation: slideDownCard 0.4s ease-in forwards;
-}
-
-/* Staggered animation delays for cascading effect */
-.gif-card:nth-child(1) { animation-delay: 0.1s; }
-.gif-card:nth-child(2) { animation-delay: 0.15s; }
-.gif-card:nth-child(3) { animation-delay: 0.2s; }
-.gif-card:nth-child(4) { animation-delay: 0.25s; }
-.gif-card:nth-child(5) { animation-delay: 0.3s; }
-.gif-card:nth-child(6) { animation-delay: 0.35s; }
-.gif-card:nth-child(7) { animation-delay: 0.4s; }
-.gif-card:nth-child(8) { animation-delay: 0.45s; }
-.gif-card:nth-child(9) { animation-delay: 0.5s; }
-.gif-card:nth-child(10) { animation-delay: 0.55s; }
-.gif-card:nth-child(11) { animation-delay: 0.6s; }
-.gif-card:nth-child(12) { animation-delay: 0.65s; }
-.gif-card:nth-child(13) { animation-delay: 0.7s; }
-.gif-card:nth-child(14) { animation-delay: 0.75s; }
-.gif-card:nth-child(15) { animation-delay: 0.8s; }
-.gif-card:nth-child(n+16) { animation-delay: 0.85s; }
-
-@keyframes slideUpCard {
+/* Fade in and slide up animation for each card */
+@keyframes fadeInUpCard {
   0% {
     opacity: 0;
-    transform: translateY(50px);
+    transform: translateY(20px);
   }
   100% {
     opacity: 1;
@@ -527,6 +644,26 @@ h1 {
   }
 }
 
+.gif-card.slide-down {
+  animation: slideDownCard 0.4s ease-in forwards;
+}
+
+/* Staggered animation delays for cascading effect */
+.gif-card:nth-child(1) { animation-delay: 0.05s; }
+.gif-card:nth-child(2) { animation-delay: 0.1s; }
+.gif-card:nth-child(3) { animation-delay: 0.15s; }
+.gif-card:nth-child(4) { animation-delay: 0.2s; }
+.gif-card:nth-child(5) { animation-delay: 0.25s; }
+.gif-card:nth-child(6) { animation-delay: 0.3s; }
+.gif-card:nth-child(7) { animation-delay: 0.35s; }
+.gif-card:nth-child(8) { animation-delay: 0.4s; }
+.gif-card:nth-child(9) { animation-delay: 0.45s; }
+.gif-card:nth-child(10) { animation-delay: 0.5s; }
+.gif-card:nth-child(11) { animation-delay: 0.55s; }
+.gif-card:nth-child(12) { animation-delay: 0.6s; }
+.gif-card:nth-child(n+13) { animation-delay: 0.65s; }
+
+/* Slide down animation for individual cards */
 @keyframes slideDownCard {
   0% {
     opacity: 1;

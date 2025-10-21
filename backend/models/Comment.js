@@ -197,6 +197,16 @@ class Comment {
       throw error;
     }
   }
+
+  // Static method for update (alias for updateById)
+  static async update(id, updateData) {
+    return Comment.updateById(id, updateData);
+  }
+
+  // Static method for delete (alias for deleteById)
+  static async delete(id) {
+    return Comment.deleteById(id);
+  }
 }
 
 module.exports = Comment;

@@ -27,6 +27,7 @@ function App() {
     return saved ? JSON.parse(saved) : [];
   }); // For favorites
   const [downloadProgress, setDownloadProgress] = useState({}); // For download progress
+  const [navigationHistory, setNavigationHistory] = useState([]);
   const [downloadCache, setDownloadCache] = useState(new Map()); // For caching downloads
   const [showAccountModal, setShowAccountModal] = useState(false); // For account modal
 
@@ -63,6 +64,28 @@ function App() {
   const handleLogout = () => {
     localStorage.removeItem('token');
     setCurrentUser(null);
+  };
+
+  // Handle title click to go home
+  const handleTitleClick = () => {
+    handleHomeClick();
+  };
+
+  // Handle back button
+  const handleBack = () => {
+    if (navigationHistory.length > 0) {
+      const previousState = navigationHistory[navigationHistory.length - 1];
+      setNavigationHistory(prev => prev.slice(0, -1));
+      
+      // Restore previous state
+      setActiveTab(previousState.activeTab);
+      setHasSearched(previousState.hasSearched);
+      setSearchTerm(previousState.searchTerm);
+      setInputValue(previousState.inputValue);
+      setGifs(previousState.gifs || []);
+      setTrendingGifs(previousState.trendingGifs || []);
+      setRandomGif(previousState.randomGif || null);
+    }
   };
 
   // Function to fetch GIFs from GIPHY API
@@ -184,6 +207,18 @@ function App() {
 
   // Handle search button click
   const handleSearch = () => {
+    // Save current state to history before navigating
+    if (hasSearched || activeTab !== 'search') {
+      setNavigationHistory(prev => [...prev, {
+        activeTab,
+        hasSearched,
+        searchTerm,
+        inputValue,
+        gifs,
+        trendingGifs,
+        randomGif
+      }]);
+    }
     setSearchTerm(inputValue);
     setActiveTab('search');
     fetchGifs(inputValue);
@@ -191,6 +226,18 @@ function App() {
 
   // Handle category search
   const handleCategorySearch = (category) => {
+    // Save current state to history before navigating
+    if (hasSearched || activeTab !== 'search') {
+      setNavigationHistory(prev => [...prev, {
+        activeTab,
+        hasSearched,
+        searchTerm,
+        inputValue,
+        gifs,
+        trendingGifs,
+        randomGif
+      }]);
+    }
     setInputValue(category);
     setSearchTerm(category);
     setActiveTab('search');
@@ -199,6 +246,18 @@ function App() {
 
   // Handle trending tab
   const handleTrendingTab = () => {
+    // Save current state to history before navigating
+    if (hasSearched || activeTab !== 'trending') {
+      setNavigationHistory(prev => [...prev, {
+        activeTab,
+        hasSearched,
+        searchTerm,
+        inputValue,
+        gifs,
+        trendingGifs,
+        randomGif
+      }]);
+    }
     setActiveTab('trending');
     if (trendingGifs.length === 0) {
       fetchTrendingGifs();
@@ -207,6 +266,18 @@ function App() {
 
   // Handle random tab
   const handleRandomTab = () => {
+    // Save current state to history before navigating
+    if (hasSearched || activeTab !== 'random') {
+      setNavigationHistory(prev => [...prev, {
+        activeTab,
+        hasSearched,
+        searchTerm,
+        inputValue,
+        gifs,
+        trendingGifs,
+        randomGif
+      }]);
+    }
     setActiveTab('random');
     fetchRandomGif();
   };
@@ -240,6 +311,9 @@ function App() {
   // Handle home button click - reset to landing page with slide animation
   const handleHomeClick = () => {
     if (hasSearched && (gifs.length > 0 || trendingGifs.length > 0 || randomGif)) {
+      // Clear navigation history when going home
+      setNavigationHistory([]);
+      
       // Start slide-down animation
       setIsSliding(true);
       
@@ -883,7 +957,19 @@ function App() {
               </button>
             </div>
             
-            <h1>GiphLoopify</h1>
+            <h1 onClick={handleTitleClick} title="Go to Home">GiphLoopify</h1>
+            
+            {/* Back Button - Show when there's navigation history */}
+            {navigationHistory.length > 0 && (
+              <div className="back-button-container">
+                <button className="back-button" onClick={handleBack} title="Go Back">
+                  <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M19 12H5M5 12L12 19M5 12L12 5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+                  </svg>
+                  Back
+                </button>
+              </div>
+            )}
             
             {/* Navigation Tabs - Hidden when forum is active */}
             {activeTab !== 'forum' && (

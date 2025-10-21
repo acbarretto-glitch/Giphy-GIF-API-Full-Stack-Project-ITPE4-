@@ -19,6 +19,13 @@ const Forum = ({ currentUser }) => {
   const [gifLoading, setGifLoading] = useState(false);
   const [users, setUsers] = useState([]); // For real user data
   const messagesEndRef = useRef(null);
+  
+  // New states for comments and likes
+  const [comments, setComments] = useState({});
+  const [newComment, setNewComment] = useState({});
+  const [likes, setLikes] = useState({});
+  const [likedPosts, setLikedPosts] = useState({});
+  const [showComments, setShowComments] = useState({});
 
   // Fetch all forum posts
   const fetchPosts = async () => {
@@ -26,6 +33,13 @@ const Forum = ({ currentUser }) => {
       setLoading(true);
       const response = await axios.get('http://localhost:5005/api/forum');
       setPosts(response.data);
+      // Fetch likes for each post
+      response.data.forEach(post => {
+        fetchLikesCount(post._id);
+        if (currentUser) {
+          checkIfLiked(post._id);
+        }
+      });
     } catch (err) {
       setError('Failed to fetch forum posts');
       console.error(err);
@@ -65,6 +79,107 @@ const Forum = ({ currentUser }) => {
       setMessages(response.data);
     } catch (err) {
       console.error('Failed to fetch messages:', err);
+    }
+  };
+
+  // Fetch comments for a post
+  const fetchComments = async (postId) => {
+    try {
+      const response = await axios.get(`http://localhost:5005/api/comments/forum/${postId}`);
+      setComments(prev => ({ ...prev, [postId]: response.data }));
+    } catch (err) {
+      console.error('Failed to fetch comments:', err);
+    }
+  };
+
+  // Add a comment to a post
+  const handleAddComment = async (postId) => {
+    if (!newComment[postId] || !newComment[postId].trim()) return;
+    
+    try {
+      const token = localStorage.getItem('token');
+      if (!token) {
+        setError('You must be logged in to comment');
+        return;
+      }
+
+      await axios.post(
+        'http://localhost:5005/api/comments',
+        { forumId: postId, content: newComment[postId] },
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        }
+      );
+
+      setNewComment(prev => ({ ...prev, [postId]: '' }));
+      fetchComments(postId);
+    } catch (err) {
+      setError('Failed to add comment');
+      console.error(err);
+    }
+  };
+
+  // Toggle comments visibility
+  const toggleComments = (postId) => {
+    setShowComments(prev => ({ ...prev, [postId]: !prev[postId] }));
+    if (!showComments[postId] && !comments[postId]) {
+      fetchComments(postId);
+    }
+  };
+
+  // Fetch likes count for a post
+  const fetchLikesCount = async (postId) => {
+    try {
+      const response = await axios.get(`http://localhost:5005/api/likes/forum/${postId}/count`);
+      setLikes(prev => ({ ...prev, [postId]: response.data.count }));
+    } catch (err) {
+      console.error('Failed to fetch likes:', err);
+    }
+  };
+
+  // Check if current user has liked a post
+  const checkIfLiked = async (postId) => {
+    try {
+      const token = localStorage.getItem('token');
+      if (!token) return;
+
+      const response = await axios.get(`http://localhost:5005/api/likes/forum/${postId}/user`, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+      setLikedPosts(prev => ({ ...prev, [postId]: response.data.liked }));
+    } catch (err) {
+      console.error('Failed to check like status:', err);
+    }
+  };
+
+  // Toggle like on a post
+  const handleToggleLike = async (postId) => {
+    try {
+      const token = localStorage.getItem('token');
+      if (!token) {
+        setError('You must be logged in to like posts');
+        return;
+      }
+
+      await axios.post(
+        `http://localhost:5005/api/likes/forum/${postId}/toggle`,
+        {},
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        }
+      );
+
+      fetchLikesCount(postId);
+      checkIfLiked(postId);
+    } catch (err) {
+      setError('Failed to toggle like');
+      console.error(err);
     }
   };
 
@@ -238,6 +353,24 @@ const Forum = ({ currentUser }) => {
   useEffect(() => {
     fetchPosts();
     fetchUsers();
+    
+    // Add scroll event listener for infinite scroll
+    const handleScroll = () => {
+      const postsContainer = document.querySelector('.posts-container');
+      if (postsContainer) {
+        const { scrollTop, scrollHeight, clientHeight } = postsContainer;
+        if (scrollTop + clientHeight >= scrollHeight - 50 && !loading) {
+          // User has scrolled to bottom - could load more posts here
+          console.log('Reached bottom - load more posts');
+        }
+      }
+    };
+    
+    const postsContainer = document.querySelector('.posts-container');
+    if (postsContainer) {
+      postsContainer.addEventListener('scroll', handleScroll);
+      return () => postsContainer.removeEventListener('scroll', handleScroll);
+    }
   }, []);
 
   // Format date for display
@@ -396,6 +529,50 @@ const Forum = ({ currentUser }) => {
                           >
                             Delete
                           </button>
+                        </div>
+                      )}
+                      <div className="post-interactions">
+                        <button 
+                          className={`like-button ${likedPosts[post._id] ? 'liked' : ''}`}
+                          onClick={() => currentUser ? handleToggleLike(post._id) : setError('Please log in to like posts')}
+                        >
+                          {likedPosts[post._id] ? '❤️' : '🤍'} {likes[post._id] || 0}
+                        </button>
+                        <button 
+                          className="comment-button"
+                          onClick={() => toggleComments(post._id)}
+                        >
+                          💬 {comments[post._id]?.length || 0}
+                        </button>
+                      </div>
+                      {showComments[post._id] && (
+                        <div className="comments-section">
+                          <div className="comments-list">
+                            {comments[post._id]?.map((comment) => (
+                              <div key={comment._id} className="comment">
+                                <strong>{comment.username}:</strong> {comment.content}
+                                <span className="comment-date">{formatDate(comment.createdAt)}</span>
+                              </div>
+                            ))}
+                          </div>
+                          {currentUser && (
+                            <div className="add-comment">
+                              <input
+                                type="text"
+                                placeholder="Add a comment..."
+                                value={newComment[post._id] || ''}
+                                onChange={(e) => setNewComment(prev => ({ ...prev, [post._id]: e.target.value }))}
+                                onKeyPress={(e) => e.key === 'Enter' && handleAddComment(post._id)}
+                                className="comment-input"
+                              />
+                              <button 
+                                className="comment-submit"
+                                onClick={() => handleAddComment(post._id)}
+                              >
+                                Post
+                              </button>
+                            </div>
+                          )}
                         </div>
                       )}
                     </div>
