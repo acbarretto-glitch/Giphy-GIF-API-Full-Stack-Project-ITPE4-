@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
 import axios from 'axios';
 
-const Auth = ({ onLogin }) => {
+const Auth = ({ onLogin, onAdminLogin }) => {
   const [isLogin, setIsLogin] = useState(true);
+  const [loginRole, setLoginRole] = useState('user'); // 'user' or 'admin'
   const [formData, setFormData] = useState({
     username: '',
     email: '',
@@ -25,6 +26,11 @@ const Auth = ({ onLogin }) => {
     setError('');
 
     try {
+      // Block admin signup
+      if (!isLogin && loginRole === 'admin') {
+        throw new Error('Admin accounts cannot be self-registered. Please contact an administrator.');
+      }
+
       // Validation
       if (!isLogin && formData.password !== formData.confirmPassword) {
         throw new Error('Passwords do not match');
@@ -34,19 +40,39 @@ const Auth = ({ onLogin }) => {
         throw new Error('Password must be at least 6 characters');
       }
 
-      // API call
-      const endpoint = isLogin ? 'http://localhost:5005/api/auth/login' : 'http://localhost:5005/api/auth/register';
-      const requestData = isLogin 
-        ? { email: formData.email, password: formData.password }
-        : { username: formData.username, email: formData.email, password: formData.password };
+      // Determine endpoint based on role and action
+      let endpoint, requestData;
+      
+      if (isLogin) {
+        // Login - route based on selected role
+        endpoint = loginRole === 'admin' 
+          ? 'http://localhost:5005/api/admin/auth/login'
+          : 'http://localhost:5005/api/auth/login';
+        requestData = { email: formData.email, password: formData.password };
+      } else {
+        // Signup - only for users
+        endpoint = 'http://localhost:5005/api/auth/register';
+        requestData = { username: formData.username, email: formData.email, password: formData.password };
+      }
 
       const response = await axios.post(endpoint, requestData);
 
-      // Save token to localStorage
-      localStorage.setItem('token', response.data.token);
-      
-      // Call parent login function
-      onLogin(response.data.user);
+      // Handle token storage based on role
+      if (loginRole === 'admin' && isLogin) {
+        // Admin login - store admin token and call admin login handler
+        localStorage.setItem('adminToken', response.data.token);
+        
+        // Call admin login handler if provided
+        if (onAdminLogin) {
+          onAdminLogin(response.data.admin);
+        }
+      } else {
+        // User login or registration - store user token
+        localStorage.setItem('token', response.data.token);
+        
+        // Call parent login function
+        onLogin(response.data.user);
+      }
     } catch (err) {
       setError(err.response?.data?.message || err.message || 'An error occurred');
     } finally {
@@ -59,6 +85,30 @@ const Auth = ({ onLogin }) => {
       <div className="auth-card">
         <h2>{isLogin ? 'Welcome Back!' : 'Create Account'}</h2>
         <p>{isLogin ? 'Sign in to your account' : 'Join GiphLoopify today'}</p>
+        
+        {/* Role Toggle - Only show on login */}
+        {isLogin && (
+          <div className="role-toggle-container">
+            <div className="role-toggle">
+              <button
+                type="button"
+                className={`role-option ${loginRole === 'user' ? 'active' : ''}`}
+                onClick={() => setLoginRole('user')}
+              >
+                <span className="role-icon">👤</span>
+                User
+              </button>
+              <button
+                type="button"
+                className={`role-option ${loginRole === 'admin' ? 'active' : ''}`}
+                onClick={() => setLoginRole('admin')}
+              >
+                <span className="role-icon">🛡️</span>
+                Admin
+              </button>
+            </div>
+          </div>
+        )}
         
         {error && <div className="error-message">{error}</div>}
         
