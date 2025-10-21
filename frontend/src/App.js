@@ -4,9 +4,11 @@ import './App.css';
 import './components/Auth.css';
 import Auth from './components/Auth';
 import Forum from './components/Forum';
+import AdminPortal from './components/AdminPortal';
 
 function App() {
   const [currentUser, setCurrentUser] = useState(null);
+  const [showAdminPortal, setShowAdminPortal] = useState(false);
   const [gifs, setGifs] = useState([]);
   const [searchTerm, setSearchTerm] = useState(''); // Start with empty search
   const [inputValue, setInputValue] = useState(''); // Separate input state
@@ -902,10 +904,36 @@ function App() {
 
   return (
     <>
-      {/* Show Auth component if user is not logged in */}
-      {!currentUser ? (
-        <Auth onLogin={handleLogin} />
+      {/* Admin Portal Access */}
+      {showAdminPortal ? (
+        <div style={{ position: 'relative' }}>
+          <button 
+            onClick={() => setShowAdminPortal(false)}
+            style={{
+              position: 'fixed',
+              top: '20px',
+              left: '20px',
+              zIndex: 9999,
+              padding: '10px 20px',
+              background: 'rgba(0, 0, 0, 0.7)',
+              color: 'white',
+              border: 'none',
+              borderRadius: '8px',
+              cursor: 'pointer',
+              fontSize: '14px',
+              fontWeight: '600'
+            }}
+          >
+            ← Back to Main App
+          </button>
+          <AdminPortal />
+        </div>
       ) : (
+        <>
+          {/* Show Auth component if user is not logged in */}
+          {!currentUser ? (
+            <Auth onLogin={handleLogin} />
+          ) : (
         // Show main app when user is logged in
         <>
           {/* SVG Blob Animation Background */}
@@ -936,6 +964,15 @@ function App() {
                 <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
                   <path d="M20 21V19C20 16.7909 18.2091 15 16 15H8C5.79086 15 4 16.7909 4 19V21" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
                   <path d="M12 11C14.2091 11 16 9.20914 16 7C16 4.79086 14.2091 3 12 3C9.79086 3 8 4.79086 8 7C8 9.20914 9.79086 11 12 11Z" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+                </svg>
+              </button>
+              
+              {/* Admin Portal Button */}
+              <button className="control-button" onClick={() => setShowAdminPortal(true)} title="Admin Portal" style={{background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)'}}>
+                <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                  <path d="M12 15C15.3137 15 18 12.3137 18 9C18 5.68629 15.3137 3 12 3C8.68629 3 6 5.68629 6 9C6 12.3137 8.68629 15 12 15Z" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+                  <path d="M2.90527 20.2491C3.82736 18.6531 5.15322 17.3278 6.74966 16.4064C8.34611 15.485 10.1569 15 12 15C13.8431 15 15.6539 15.485 17.2503 16.4064C18.8468 17.3278 20.1726 18.6531 21.0947 20.2491" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+                  <circle cx="12" cy="9" r="2" fill="white"/>
                 </svg>
               </button>
               
@@ -1401,6 +1438,8 @@ function App() {
           </div>
         </>
       )}
+      </>
+    )}
     </>
   );
 }

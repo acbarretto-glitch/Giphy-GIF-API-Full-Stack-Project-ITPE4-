@@ -8,6 +8,7 @@ class User {
     this.username = userData.username;
     this.email = userData.email;
     this.password = userData.password;
+    this.role = userData.role || 'user'; // 'user' or 'admin'
     this.createdAt = userData.created_at || userData.createdAt || new Date();
   }
 
@@ -36,6 +37,7 @@ class User {
             username: this.username,
             email: this.email,
             password: this.password, // Password should be hashed before this point
+            role: this.role,
             created_at: this.createdAt
           }
         ])
@@ -125,7 +127,7 @@ class User {
   // Select method to exclude password
   static async findByIdAndSelect(userId, select) {
     try {
-      let query = supabase.from('users').select('id, username, email, created_at').eq('id', userId);
+      let query = supabase.from('users').select('id, username, email, role, created_at').eq('id', userId);
       
       const { data, error } = await query.single();
 
@@ -138,10 +140,51 @@ class User {
           _id: data.id,
           username: data.username,
           email: data.email,
+          role: data.role,
           createdAt: data.created_at
         };
       }
       return null;
+    } catch (error) {
+      throw error;
+    }
+  }
+
+  // Get all users (admin only)
+  static async find(query = {}) {
+    try {
+      let supabaseQuery = supabase.from('users').select('id, username, email, role, created_at');
+      
+      const { data, error } = await supabaseQuery;
+
+      if (error) {
+        throw new Error(error.message);
+      }
+
+      return data.map(userData => ({
+        _id: userData.id,
+        username: userData.username,
+        email: userData.email,
+        role: userData.role,
+        createdAt: userData.created_at
+      }));
+    } catch (error) {
+      throw error;
+    }
+  }
+
+  // Count total users
+  static async countDocuments(query = {}) {
+    try {
+      const { count, error } = await supabase
+        .from('users')
+        .select('*', { count: 'exact', head: true });
+
+      if (error) {
+        throw new Error(error.message);
+      }
+
+      return count || 0;
     } catch (error) {
       throw error;
     }

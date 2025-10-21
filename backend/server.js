@@ -52,6 +52,13 @@ app.use('/api/comments', commentsRouter);
 const likesRouter = require('./routes/likes');
 app.use('/api/likes', likesRouter);
 
+// Admin routes
+const adminAuthRouter = require('./routes/admin/auth');
+app.use('/api/admin/auth', adminAuthRouter);
+
+const adminUsersRouter = require('./routes/admin/users');
+app.use('/api/admin', adminUsersRouter);
+
 // Test database connection
 app.get('/test-db', async (req, res) => {
   try {
