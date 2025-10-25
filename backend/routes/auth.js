@@ -73,10 +73,37 @@ router.post('/login', async (req, res) => {
       return res.status(400).json({ message: 'Invalid credentials' });
     }
 
+    // Enforce account status
+    if (user.status === 'banned') {
+      return res.status(403).json({ message: 'Account banned' });
+    }
+    if (user.status === 'suspended') {
+      return res.status(403).json({ message: 'Account suspended' });
+    }
+
     // Check password
     const isMatch = await bcrypt.compare(password, user.password);
     if (!isMatch) {
+      // Increment failed login count
+      try {
+        await supabase
+          .from('users')
+          .update({ failed_login_count: (user.failedLoginCount || 0) + 1 })
+          .eq('id', user._id);
+      } catch (e) {
+        // Ignore counter update failures
+      }
       return res.status(400).json({ message: 'Invalid credentials' });
+    }
+
+    // Reset failed login count and update last login time
+    try {
+      await supabase
+        .from('users')
+        .update({ failed_login_count: 0, last_login_at: new Date().toISOString() })
+        .eq('id', user._id);
+    } catch (e) {
+      // Ignore counter update failures
     }
 
     // Generate JWT token

@@ -9,6 +9,10 @@ class User {
     this.email = userData.email;
     this.password = userData.password;
     this.role = userData.role || 'user'; // 'user' or 'admin'
+    this.status = userData.status || 'active'; // 'active'|'suspended'|'banned'
+    this.deletedAt = userData.deleted_at || userData.deletedAt || null;
+    this.lastLoginAt = userData.last_login_at || userData.lastLoginAt || null;
+    this.failedLoginCount = (userData.failed_login_count !== undefined ? userData.failed_login_count : (userData.failedLoginCount !== undefined ? userData.failedLoginCount : 0));
     this.createdAt = userData.created_at || userData.createdAt || new Date();
   }
 
@@ -38,6 +42,7 @@ class User {
             email: this.email,
             password: this.password, // Password should be hashed before this point
             role: this.role,
+            status: this.status || 'active',
             created_at: this.createdAt
           }
         ])
@@ -127,7 +132,7 @@ class User {
   // Select method to exclude password
   static async findByIdAndSelect(userId, select) {
     try {
-      let query = supabase.from('users').select('id, username, email, role, created_at').eq('id', userId);
+      let query = supabase.from('users').select('id, username, email, role, status, deleted_at, last_login_at, failed_login_count, created_at').eq('id', userId);
       
       const { data, error } = await query.single();
 
@@ -141,6 +146,10 @@ class User {
           username: data.username,
           email: data.email,
           role: data.role,
+          status: data.status,
+          deletedAt: data.deleted_at,
+          lastLoginAt: data.last_login_at,
+          failedLoginCount: data.failed_login_count || 0,
           createdAt: data.created_at
         };
       }
@@ -153,7 +162,7 @@ class User {
   // Get all users (admin only)
   static async find(query = {}) {
     try {
-      let supabaseQuery = supabase.from('users').select('id, username, email, role, created_at');
+      let supabaseQuery = supabase.from('users').select('id, username, email, role, status, created_at');
       
       const { data, error } = await supabaseQuery;
 
@@ -166,6 +175,7 @@ class User {
         username: userData.username,
         email: userData.email,
         role: userData.role,
+        status: userData.status,
         createdAt: userData.created_at
       }));
     } catch (error) {

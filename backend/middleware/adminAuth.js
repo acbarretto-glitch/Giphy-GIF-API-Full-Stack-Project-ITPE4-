@@ -27,6 +27,14 @@ const adminAuthMiddleware = async (req, res, next) => {
     if (user.role !== 'admin') {
       return res.status(403).json({ message: 'Access denied. Admin privileges required.' });
     }
+
+    // Enforce account status on protected admin routes
+    if (user.status === 'banned') {
+      return res.status(403).json({ message: 'Admin account banned' });
+    }
+    if (user.status === 'suspended') {
+      return res.status(403).json({ message: 'Admin account suspended' });
+    }
     
     // Format user object to match what we need
     req.user = {
@@ -34,6 +42,10 @@ const adminAuthMiddleware = async (req, res, next) => {
       username: user.username,
       email: user.email,
       role: user.role,
+      status: user.status,
+      deletedAt: user.deletedAt,
+      lastLoginAt: user.lastLoginAt,
+      failedLoginCount: user.failedLoginCount,
       createdAt: user.createdAt
     };
     

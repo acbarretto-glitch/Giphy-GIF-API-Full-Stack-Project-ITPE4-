@@ -1,6 +1,10 @@
 const express = require('express');
 const cors = require('cors');
 const dotenv = require('dotenv');
+const helmet = require('helmet');
+const xssProtection = require('./middleware/xssProtection');
+const { generalLimiter, authLimiter, adminLimiter, strictAdminLimiter } = require('./middleware/rateLimiter');
+const { accessLogger, errorLogger } = require('./middleware/logger');
 
 // Load environment variables
 dotenv.config();
@@ -10,7 +14,15 @@ const PORT = 5005; // Use port 5005 instead
 
 // Middleware
 app.use(cors());
+app.use(helmet()); // Security headers
+app.use(xssProtection); // XSS protection
+app.use(accessLogger); // Access logging
 app.use(express.json());
+app.use(generalLimiter); // Apply general rate limiting to all routes
+
+// Apply stricter rate limiting to auth routes
+app.use('/api/auth', authLimiter);
+app.use('/api/admin/auth', authLimiter);
 
 // Test database connection on startup
 const supabase = require('./config/supabase');
@@ -52,12 +64,22 @@ app.use('/api/comments', commentsRouter);
 const likesRouter = require('./routes/likes');
 app.use('/api/likes', likesRouter);
 
+// Reports routes (user-facing)
+const reportsRouter = require('./routes/reports');
+app.use('/api/reports', reportsRouter);
+
 // Admin routes
 const adminAuthRouter = require('./routes/admin/auth');
-app.use('/api/admin/auth', adminAuthRouter);
+app.use('/api/admin/auth', authLimiter, adminAuthRouter);
 
 const adminUsersRouter = require('./routes/admin/users');
-app.use('/api/admin', adminUsersRouter);
+app.use('/api/admin', adminLimiter, adminUsersRouter);
+
+const adminReportsRouter = require('./routes/admin/reports');
+app.use('/api/admin', adminLimiter, adminReportsRouter);
+
+const adminDashboardRouter = require('./routes/admin/dashboard');
+app.use('/api/admin', adminLimiter, adminDashboardRouter);
 
 // Test database connection
 app.get('/test-db', async (req, res) => {
@@ -102,4 +124,13 @@ app.listen(PORT, () => {
   console.log(`Server is running on port ${PORT}`);
   console.log(`Health check: http://localhost:${PORT}/health`);
   console.log(`Database test: http://localhost:${PORT}/test-db`);
+});
+
+// Error logging middleware (should be last)
+app.use(errorLogger);
+
+// Global error handler
+app.use((err, req, res, next) => {
+  console.error(err.stack);
+  res.status(500).json({ message: 'Something went wrong!' });
 });

@@ -11,10 +11,19 @@ const AdminDashboard = ({ admin, onLogout }) => {
   const [selectedUser, setSelectedUser] = useState(null);
   const [editMode, setEditMode] = useState(false);
   const [editFormData, setEditFormData] = useState({});
+  const [currentPage, setCurrentPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const [searchTerm, setSearchTerm] = useState('');
+  const [reports, setReports] = useState([]);
+  const [logs, setLogs] = useState([]);
+  const [backups, setBackups] = useState([]);
+  const [analytics, setAnalytics] = useState(null);
+  const [performance, setPerformance] = useState(null);
+  const [auditLogs, setAuditLogs] = useState([]);
 
   useEffect(() => {
     fetchDashboardData();
-  }, []);
+  }, [activeTab, currentPage, searchTerm]);
 
   const getAuthHeaders = () => {
     const token = localStorage.getItem('adminToken');
@@ -30,15 +39,68 @@ const AdminDashboard = ({ admin, onLogout }) => {
       setLoading(true);
       setError('');
 
-      // Fetch stats
-      const statsResponse = await axios.get('http://localhost:5005/api/admin/stats/overview', getAuthHeaders());
-      setStats(statsResponse.data);
-
-      // Fetch users
-      const usersResponse = await axios.get('http://localhost:5005/api/admin/users?page=1&limit=50', getAuthHeaders());
-      setUsers(usersResponse.data.users);
+      switch (activeTab) {
+        case 'overview':
+          // Fetch stats
+          const statsResponse = await axios.get('http://localhost:5005/api/admin/dashboard/stats', getAuthHeaders());
+          setStats(statsResponse.data);
+          break;
+          
+        case 'users':
+          // Fetch users with pagination and search
+          const usersResponse = await axios.get(
+            `http://localhost:5005/api/admin/users?page=${currentPage}&limit=10&search=${searchTerm}`, 
+            getAuthHeaders()
+          );
+          setUsers(usersResponse.data.users);
+          setTotalPages(usersResponse.data.pagination?.totalPages || 1);
+          break;
+          
+        case 'reports':
+          // Fetch reports
+          const reportsResponse = await axios.get('http://localhost:5005/api/admin/reports', getAuthHeaders());
+          setReports(reportsResponse.data.reports);
+          break;
+          
+        case 'logs':
+          // Fetch logs
+          const logsResponse = await axios.get('http://localhost:5005/api/admin/dashboard/logs?type=audit&limit=50', getAuthHeaders());
+          setLogs(logsResponse.data.logs);
+          break;
+          
+        case 'backups':
+          // Fetch backups
+          const backupsResponse = await axios.get('http://localhost:5005/api/admin/dashboard/backups', getAuthHeaders());
+          setBackups(backupsResponse.data.backups);
+          break;
+          
+        case 'analytics':
+          // Fetch analytics
+          const analyticsResponse = await axios.get('http://localhost:5005/api/admin/dashboard/analytics/report?timeRange=30d', getAuthHeaders());
+          setAnalytics(analyticsResponse.data.report);
+          break;
+          
+        case 'monitoring':
+          // Fetch performance metrics
+          const perfResponse = await axios.get('http://localhost:5005/api/admin/dashboard/performance', getAuthHeaders());
+          setPerformance(perfResponse.data);
+          break;
+          
+        case 'audit':
+          // Fetch audit logs
+          const auditResponse = await axios.get('http://localhost:5005/api/admin/audit-logs?limit=50', getAuthHeaders());
+          setAuditLogs(auditResponse.data.logs);
+          break;
+          
+        default:
+          break;
+      }
     } catch (err) {
-      setError(err.response?.data?.message || 'Failed to load dashboard data');
+      console.error('Dashboard data fetch error:', err);
+      const errorMessage = err.response?.data?.message || 
+                          err.message || 
+                          'Failed to load dashboard data';
+      setError(errorMessage);
       if (err.response?.status === 401 || err.response?.status === 403) {
         handleLogout();
       }
@@ -95,6 +157,214 @@ const AdminDashboard = ({ admin, onLogout }) => {
     }
   };
 
+  const handleRestoreUser = async (userId) => {
+    if (!window.confirm('Are you sure you want to restore this user?')) {
+      return;
+    }
+
+    try {
+      await axios.put(
+        `http://localhost:5005/api/admin/users/${userId}/restore`,
+        {},
+        getAuthHeaders()
+      );
+      
+      fetchDashboardData();
+    } catch (err) {
+      alert(err.response?.data?.message || 'Failed to restore user');
+    }
+  };
+
+  const handlePermanentDeleteUser = async (userId) => {
+    if (!window.confirm('Are you sure you want to permanently delete this user? This action cannot be undone.')) {
+      return;
+    }
+
+    try {
+      await axios.delete(
+        `http://localhost:5005/api/admin/users/${userId}/permanent`,
+        getAuthHeaders()
+      );
+      
+      fetchDashboardData();
+    } catch (err) {
+      alert(err.response?.data?.message || 'Failed to permanently delete user');
+    }
+  };
+
+  const handleResolveReport = async (reportId) => {
+    try {
+      await axios.put(
+        `http://localhost:5005/api/admin/reports/${reportId}/resolve`,
+        { resolution_notes: 'Resolved by admin' },
+        getAuthHeaders()
+      );
+      
+      fetchDashboardData();
+    } catch (err) {
+      alert(err.response?.data?.message || 'Failed to resolve report');
+    }
+  };
+
+  const handleReopenReport = async (reportId) => {
+    try {
+      await axios.put(
+        `http://localhost:5005/api/admin/reports/${reportId}/reopen`,
+        {},
+        getAuthHeaders()
+      );
+      
+      fetchDashboardData();
+    } catch (err) {
+      alert(err.response?.data?.message || 'Failed to reopen report');
+    }
+  };
+
+  const handleDeleteReport = async (reportId) => {
+    if (!window.confirm('Are you sure you want to delete this report?')) {
+      return;
+    }
+
+    try {
+      await axios.delete(
+        `http://localhost:5005/api/admin/reports/${reportId}`,
+        getAuthHeaders()
+      );
+      
+      fetchDashboardData();
+    } catch (err) {
+      alert(err.response?.data?.message || 'Failed to delete report');
+    }
+  };
+
+  const handleCreateBackup = async () => {
+    try {
+      const backupName = prompt('Enter backup name (optional):');
+      await axios.post(
+        'http://localhost:5005/api/admin/dashboard/backup',
+        { backupName },
+        getAuthHeaders()
+      );
+      
+      fetchDashboardData();
+      alert('Backup created successfully');
+    } catch (err) {
+      alert(err.response?.data?.message || 'Failed to create backup');
+    }
+  };
+
+  const handleRestoreBackup = async (fileName) => {
+    if (!window.confirm(`Are you sure you want to restore from backup "${fileName}"? This will overwrite current data.`)) {
+      return;
+    }
+
+    try {
+      await axios.post(
+        `http://localhost:5005/api/admin/dashboard/backups/${fileName}/restore`,
+        { confirm: true },
+        getAuthHeaders()
+      );
+      
+      alert('Backup restored successfully');
+    } catch (err) {
+      alert(err.response?.data?.message || 'Failed to restore backup');
+    }
+  };
+
+  const handleDeleteBackup = async (fileName) => {
+    if (!window.confirm(`Are you sure you want to delete backup "${fileName}"?`)) {
+      return;
+    }
+
+    try {
+      await axios.delete(
+        `http://localhost:5005/api/admin/dashboard/backups/${fileName}`,
+        getAuthHeaders()
+      );
+      
+      fetchDashboardData();
+      alert('Backup deleted successfully');
+    } catch (err) {
+      alert(err.response?.data?.message || 'Failed to delete backup');
+    }
+  };
+
+  const handleExportAnalytics = async (format) => {
+    try {
+      const response = await axios.get(
+        `http://localhost:5005/api/admin/dashboard/analytics/export?format=${format}`,
+        { ...getAuthHeaders(), responseType: 'blob' }
+      );
+      
+      const url = window.URL.createObjectURL(new Blob([response.data]));
+      const link = document.createElement('a');
+      link.href = url;
+      link.setAttribute('download', `analytics-report-${new Date().toISOString().split('T')[0]}.${format}`);
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+    } catch (err) {
+      alert(err.response?.data?.message || 'Failed to export analytics');
+    }
+  };
+
+  const formatDate = (dateString) => {
+    // Handle different date formats
+    if (!dateString) return 'N/A';
+    
+    try {
+      let date;
+      
+      // If it's already a Date object
+      if (dateString instanceof Date) {
+        date = dateString;
+      } 
+      // If it's a string, try to parse it
+      else if (typeof dateString === 'string') {
+        // Try parsing as ISO string first
+        date = new Date(dateString);
+        
+        // If that fails, try other formats
+        if (isNaN(date.getTime())) {
+          // Try parsing as timestamp
+          const timestamp = Date.parse(dateString);
+          if (!isNaN(timestamp)) {
+            date = new Date(timestamp);
+          } else {
+            return 'Invalid Date';
+          }
+        }
+      } 
+      // If it's a number (timestamp)
+      else if (typeof dateString === 'number') {
+        date = new Date(dateString);
+      } 
+      // If it's already a valid Date object
+      else {
+        date = new Date(dateString);
+      }
+      
+      // Check if the date is valid
+      if (isNaN(date.getTime())) {
+        return 'Invalid Date';
+      }
+      
+      // Return formatted date
+      return date.toLocaleString();
+    } catch (error) {
+      console.error('Date formatting error:', error);
+      return 'Invalid Date';
+    }
+  };
+
+  const formatFileSize = (bytes) => {
+    if (bytes === 0) return '0 Bytes';
+    const k = 1024;
+    const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+    const i = Math.floor(Math.log(bytes) / Math.log(k));
+    return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+  };
+
   if (loading && !stats) {
     return (
       <div className="admin-dashboard-container">
@@ -140,6 +410,42 @@ const AdminDashboard = ({ admin, onLogout }) => {
         >
           👥 Users
         </button>
+        <button 
+          className={`admin-tab ${activeTab === 'reports' ? 'active' : ''}`}
+          onClick={() => setActiveTab('reports')}
+        >
+          🚨 Reports
+        </button>
+        <button 
+          className={`admin-tab ${activeTab === 'analytics' ? 'active' : ''}`}
+          onClick={() => setActiveTab('analytics')}
+        >
+          📈 Analytics
+        </button>
+        <button 
+          className={`admin-tab ${activeTab === 'backups' ? 'active' : ''}`}
+          onClick={() => setActiveTab('backups')}
+        >
+          💾 Backups
+        </button>
+        <button 
+          className={`admin-tab ${activeTab === 'monitoring' ? 'active' : ''}`}
+          onClick={() => setActiveTab('monitoring')}
+        >
+          🖥️ Monitoring
+        </button>
+        <button 
+          className={`admin-tab ${activeTab === 'audit' ? 'active' : ''}`}
+          onClick={() => setActiveTab('audit')}
+        >
+          📋 Audit Logs
+        </button>
+        <button 
+          className={`admin-tab ${activeTab === 'logs' ? 'active' : ''}`}
+          onClick={() => setActiveTab('logs')}
+        >
+          📜 System Logs
+        </button>
       </div>
 
       {/* Overview Tab */}
@@ -157,7 +463,7 @@ const AdminDashboard = ({ admin, onLogout }) => {
               </div>
               <div className="stat-info">
                 <h3>Total Users</h3>
-                <p className="stat-value">{stats.totalUsers}</p>
+                <p className="stat-value">{stats.users?.total || 0}</p>
               </div>
             </div>
 
@@ -169,7 +475,7 @@ const AdminDashboard = ({ admin, onLogout }) => {
               </div>
               <div className="stat-info">
                 <h3>Total Favorites</h3>
-                <p className="stat-value">{stats.totalFavorites}</p>
+                <p className="stat-value">{stats.content?.favorites || 0}</p>
               </div>
             </div>
 
@@ -181,7 +487,7 @@ const AdminDashboard = ({ admin, onLogout }) => {
               </div>
               <div className="stat-info">
                 <h3>Forum Posts</h3>
-                <p className="stat-value">{stats.totalPosts}</p>
+                <p className="stat-value">{stats.content?.posts || 0}</p>
               </div>
             </div>
 
@@ -195,8 +501,57 @@ const AdminDashboard = ({ admin, onLogout }) => {
               </div>
               <div className="stat-info">
                 <h3>New Users (7 days)</h3>
-                <p className="stat-value">{stats.newUsersThisWeek}</p>
+                <p className="stat-value">{stats.growth7d?.newUsers || 0}</p>
               </div>
+            </div>
+
+            <div className="stat-card">
+              <div className="stat-icon" style={{background: 'linear-gradient(135deg, #ff9a9e 0%, #fecfef 100%)'}}>
+                <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                  <path d="M18 8C18 6.4087 17.3679 4.88258 16.2426 3.75736C15.1174 2.63214 13.5913 2 12 2C10.4087 2 8.88258 2.63214 7.75736 3.75736C6.63214 4.88258 6 6.4087 6 8C6 15 3 17 3 17H21C21 17 18 15 18 8Z" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+                  <path d="M13.73 21C13.5542 21.3031 13.3019 21.5547 12.9982 21.7295C12.6946 21.9044 12.3504 21.9965 12 21.9965C11.6496 21.9965 11.3054 21.9044 11.0018 21.7295C10.6982 21.5547 10.4458 21.3031 10.27 21" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+                </svg>
+              </div>
+              <div className="stat-info">
+                <h3>Pending Reports</h3>
+                <p className="stat-value">{stats.moderation?.pendingReports || 0}</p>
+              </div>
+            </div>
+
+            <div className="stat-card">
+              <div className="stat-icon" style={{background: 'linear-gradient(135deg, #a8edea 0%, #fed6e3 100%)'}}>
+                <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                  <path d="M12 22C17.5228 22 22 17.5228 22 12C22 6.47715 17.5228 2 12 2C6.47715 2 2 6.47715 2 12C2 17.5228 6.47715 22 12 22Z" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+                  <path d="M12 6V12L16 14" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+                </svg>
+              </div>
+              <div className="stat-info">
+                <h3>Active Users (30 days)</h3>
+                <p className="stat-value">{stats.users?.active || 0}</p>
+              </div>
+            </div>
+          </div>
+
+          {/* Quick Actions */}
+          <div className="quick-actions">
+            <h3>Quick Actions</h3>
+            <div className="actions-grid">
+              <button className="action-card" onClick={() => setActiveTab('users')}>
+                <span className="action-icon">👥</span>
+                <span>Manage Users</span>
+              </button>
+              <button className="action-card" onClick={() => setActiveTab('reports')}>
+                <span className="action-icon">🚨</span>
+                <span>View Reports</span>
+              </button>
+              <button className="action-card" onClick={handleCreateBackup}>
+                <span className="action-icon">💾</span>
+                <span>Create Backup</span>
+              </button>
+              <button className="action-card" onClick={() => setActiveTab('analytics')}>
+                <span className="action-icon">📈</span>
+                <span>View Analytics</span>
+              </button>
             </div>
           </div>
         </div>
@@ -205,6 +560,21 @@ const AdminDashboard = ({ admin, onLogout }) => {
       {/* Users Tab */}
       {activeTab === 'users' && (
         <div className="admin-content">
+          <div className="admin-controls">
+            <div className="search-box">
+              <input
+                type="text"
+                placeholder="Search users..."
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                className="admin-input"
+              />
+              <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M21 21L15 15M17 10C17 13.866 13.866 17 10 17C6.13401 17 3 13.866 3 10C3 6.13401 6.13401 3 10 3C13.866 3 17 6.13401 17 10Z" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+              </svg>
+            </div>
+          </div>
+          
           <div className="users-table-container">
             <table className="users-table">
               <thead>
@@ -212,35 +582,148 @@ const AdminDashboard = ({ admin, onLogout }) => {
                   <th>Username</th>
                   <th>Email</th>
                   <th>Role</th>
+                  <th>Status</th>
                   <th>Created</th>
                   <th>Actions</th>
                 </tr>
               </thead>
               <tbody>
                 {users.map(user => (
-                  <tr key={user.id}>
-                    <td>{user.username}</td>
+                  <tr key={user.id} className={user.deletedAt ? 'deleted' : ''}>
+                    <td>
+                      <div className="user-info">
+                        <span className="username">{user.username}</span>
+                        {user.deletedAt && <span className="deleted-badge">Deleted</span>}
+                      </div>
+                    </td>
                     <td>{user.email}</td>
                     <td>
                       <span className={`role-badge ${user.role}`}>
                         {user.role === 'admin' ? '🛡️' : '👤'} {user.role}
                       </span>
                     </td>
-                    <td>{new Date(user.createdAt).toLocaleDateString()}</td>
+                    <td>
+                      <span className={`status-badge ${user.status}`}>
+                        {user.status}
+                      </span>
+                    </td>
+                    <td>{formatDate(user.createdAt)}</td>
                     <td>
                       <div className="action-buttons">
-                        <button 
-                          className="action-btn edit"
-                          onClick={() => handleEditUser(user)}
-                          title="Edit User"
-                        >
-                          ✏️
-                        </button>
+                        {!user.deletedAt ? (
+                          <>
+                            <button 
+                              className="action-btn edit"
+                              onClick={() => handleEditUser(user)}
+                              title="Edit User"
+                            >
+                              ✏️
+                            </button>
+                            <button 
+                              className="action-btn delete"
+                              onClick={() => handleDeleteUser(user.id)}
+                              title="Soft Delete User"
+                            >
+                              🗑️
+                            </button>
+                          </>
+                        ) : (
+                          <>
+                            <button 
+                              className="action-btn restore"
+                              onClick={() => handleRestoreUser(user.id)}
+                              title="Restore User"
+                            >
+                              🔄
+                            </button>
+                            <button 
+                              className="action-btn delete-permanent"
+                              onClick={() => handlePermanentDeleteUser(user.id)}
+                              title="Permanently Delete User"
+                            >
+                              💀
+                            </button>
+                          </>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            
+            {/* Pagination */}
+            <div className="pagination">
+              <button 
+                onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
+                disabled={currentPage === 1}
+                className="pagination-btn"
+              >
+                Previous
+              </button>
+              <span>Page {currentPage} of {totalPages}</span>
+              <button 
+                onClick={() => setCurrentPage(prev => prev + 1)}
+                disabled={currentPage === totalPages}
+                className="pagination-btn"
+              >
+                Next
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Reports Tab */}
+      {activeTab === 'reports' && (
+        <div className="admin-content">
+          <div className="reports-table-container">
+            <table className="users-table">
+              <thead>
+                <tr>
+                  <th>Reporter</th>
+                  <th>Target</th>
+                  <th>Reason</th>
+                  <th>Status</th>
+                  <th>Created</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {reports.map(report => (
+                  <tr key={report.id}>
+                    <td>{report.reporterUsername}</td>
+                    <td>{report.type}: {report.entityId}</td>
+                    <td>{report.reason}</td>
+                    <td>
+                      <span className={`status-badge ${report.status}`}>
+                        {report.status}
+                      </span>
+                    </td>
+                    <td>{formatDate(report.createdAt)}</td>
+                    <td>
+                      <div className="action-buttons">
+                        {report.status === 'pending' ? (
+                          <button 
+                            className="action-btn resolve"
+                            onClick={() => handleResolveReport(report.id)}
+                            title="Resolve Report"
+                          >
+                            ✅
+                          </button>
+                        ) : (
+                          <button 
+                            className="action-btn reopen"
+                            onClick={() => handleReopenReport(report.id)}
+                            title="Reopen Report"
+                          >
+                            🔁
+                          </button>
+                        )}
                         <button 
                           className="action-btn delete"
-                          onClick={() => handleDeleteUser(user.id)}
-                          title="Delete User"
-                          disabled={user.id === admin.id}
+                          onClick={() => handleDeleteReport(report.id)}
+                          title="Delete Report"
                         >
                           🗑️
                         </button>
@@ -250,6 +733,187 @@ const AdminDashboard = ({ admin, onLogout }) => {
                 ))}
               </tbody>
             </table>
+          </div>
+        </div>
+      )}
+
+      {/* Analytics Tab */}
+      {activeTab === 'analytics' && analytics && (
+        <div className="admin-content">
+          <div className="analytics-header">
+            <h2>Analytics Dashboard</h2>
+            <div className="analytics-actions">
+              <button className="export-btn" onClick={() => handleExportAnalytics('json')}>
+                Export JSON
+              </button>
+              <button className="export-btn" onClick={() => handleExportAnalytics('csv')}>
+                Export CSV
+              </button>
+            </div>
+          </div>
+          
+          <div className="analytics-grid">
+            <div className="analytics-card">
+              <h3>User Analytics</h3>
+              <div className="analytics-content">
+                <p><strong>Total Users:</strong> {analytics.userAnalytics?.totalUsers || 0}</p>
+                <p><strong>Active Users:</strong> {analytics.userAnalytics?.activeUsers || 0}</p>
+                <p><strong>Admin Users:</strong> {analytics.userAnalytics?.adminUsers || 0}</p>
+                <p><strong>Suspended Users:</strong> {analytics.userAnalytics?.suspendedUsers || 0}</p>
+              </div>
+            </div>
+            
+            <div className="analytics-card">
+              <h3>Engagement Analytics</h3>
+              <div className="analytics-content">
+                <p><strong>Total Interactions:</strong> {analytics.engagementAnalytics?.totalInteractions || 0}</p>
+                <p><strong>Total Likes:</strong> {analytics.engagementAnalytics?.totalLikes || 0}</p>
+                <p><strong>Total Comments:</strong> {analytics.engagementAnalytics?.totalComments || 0}</p>
+                <p><strong>Unique Users:</strong> {analytics.engagementAnalytics?.uniqueUsers || 0}</p>
+              </div>
+            </div>
+            
+            <div className="analytics-card">
+              <h3>Content Analytics</h3>
+              <div className="analytics-content">
+                <p><strong>Total Posts:</strong> {analytics.contentAnalytics?.totalPosts || 0}</p>
+                <p><strong>Total Likes:</strong> {analytics.contentAnalytics?.totalLikes || 0}</p>
+                <p><strong>Total Comments:</strong> {analytics.contentAnalytics?.totalComments || 0}</p>
+                <p><strong>Total Views:</strong> {analytics.contentAnalytics?.totalViews || 0}</p>
+              </div>
+            </div>
+            
+            <div className="analytics-card">
+              <h3>Moderation Analytics</h3>
+              <div className="analytics-content">
+                <p><strong>Total Reports:</strong> {analytics.moderationAnalytics?.totalReports || 0}</p>
+                <p><strong>Pending Reports:</strong> {analytics.moderationAnalytics?.pendingReports || 0}</p>
+                <p><strong>Resolved Reports:</strong> {analytics.moderationAnalytics?.resolvedReports || 0}</p>
+                <p><strong>Resolution Rate:</strong> {analytics.moderationAnalytics?.resolutionRate || 0}%</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Backups Tab */}
+      {activeTab === 'backups' && (
+        <div className="admin-content">
+          <div className="backup-header">
+            <h2>Backup Management</h2>
+            <button className="primary-btn" onClick={handleCreateBackup}>
+              Create New Backup
+            </button>
+          </div>
+          
+          <div className="backups-grid">
+            {backups.map(backup => (
+              <div key={backup.fileName} className="backup-card">
+                <div className="backup-info">
+                  <h3>{backup.fileName}</h3>
+                  <p>Size: {formatFileSize(backup.size)}</p>
+                  <p>Created: {formatDate(backup.createdAt)}</p>
+                </div>
+                <div className="backup-actions">
+                  <button 
+                    className="action-btn restore"
+                    onClick={() => handleRestoreBackup(backup.fileName)}
+                  >
+                    Restore
+                  </button>
+                  <button 
+                    className="action-btn delete"
+                    onClick={() => handleDeleteBackup(backup.fileName)}
+                  >
+                    Delete
+                  </button>
+                </div>
+              </div>
+            ))}
+            
+            {backups.length === 0 && (
+              <div className="empty-state">
+                <p>No backups found. Create your first backup to get started.</p>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Monitoring Tab */}
+      {activeTab === 'monitoring' && performance && (
+        <div className="admin-content">
+          <div className="monitoring-grid">
+            <div className="monitoring-card">
+              <h3>System Performance</h3>
+              <div className="monitoring-content">
+                <p><strong>Memory Usage:</strong> {performance.process?.memory?.rss || 0} MB</p>
+                <p><strong>CPU Usage:</strong> {performance.process?.cpu?.user || 0} μs</p>
+                <p><strong>Uptime:</strong> {performance.process?.uptime || 0} seconds</p>
+                <p><strong>Platform:</strong> {performance.system?.platform || 'Unknown'}</p>
+                <p><strong>Node Version:</strong> {performance.system?.nodeVersion || 'Unknown'}</p>
+              </div>
+            </div>
+            
+            <div className="monitoring-card">
+              <h3>Error Statistics</h3>
+              <div className="monitoring-content">
+                <p><strong>Errors (Last Hour):</strong> {performance.errorsLastHour || 0}</p>
+                <p><strong>Last Check:</strong> {formatDate(performance.timestamp)}</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Audit Logs Tab */}
+      {activeTab === 'audit' && (
+        <div className="admin-content">
+          <div className="logs-table-container">
+            <table className="users-table">
+              <thead>
+                <tr>
+                  <th>Action</th>
+                  <th>Target</th>
+                  <th>Admin</th>
+                  <th>IP Address</th>
+                  <th>Timestamp</th>
+                </tr>
+              </thead>
+              <tbody>
+                {auditLogs.map(log => (
+                  <tr key={log.id}>
+                    <td>{log.action}</td>
+                    <td>{log.targetType}: {log.targetId}</td>
+                    <td>{log.adminUsername}</td>
+                    <td>{log.ip}</td>
+                    <td>{formatDate(log.createdAt)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* System Logs Tab */}
+      {activeTab === 'logs' && (
+        <div className="admin-content">
+          <div className="logs-container">
+            <h3>Recent System Logs</h3>
+            <div className="logs-list">
+              {logs.slice(0, 50).map((log, index) => (
+                <div key={index} className="log-entry">
+                  <pre>{JSON.stringify(log, null, 2)}</pre>
+                </div>
+              ))}
+              
+              {logs.length === 0 && (
+                <div className="empty-state">
+                  <p>No logs found.</p>
+                </div>
+              )}
+            </div>
           </div>
         </div>
       )}
